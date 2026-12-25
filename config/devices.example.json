@@ -1,0 +1,10 @@
+{
+  "_comment": "复制为 config/devices.local.json 或使用 `./sysdiag-lens device rename <序列号> <备注名>` 自动管理。devices.local.json 已被 .gitignore 忽略。",
+  "devices": {
+    "EXAMPLE_SERIAL": {
+      "alias": "主力 iPhone",
+      "note": "港版 256G，日常主力机",
+      "tags": ["daily", "primary"]
+    }
+  }
+}

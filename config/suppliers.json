@@ -1,0 +1,344 @@
+{
+  "_meta": {
+    "description": "硬件零部件供应商前缀代码、JEDEC 厂商标识与社区参考分级知识库。用户可根据自身需求自由扩充或调整。",
+    "source_note": "本文件收录的代码映射整理自 JEDEC 标准厂商 ID（JEP106）、公开发布的第三方硬件拆解报告及开源社区用户自测统计样本，不包含任何未公开或受保密协议约束的资料。梯队标签仅反映数码社区对不同产线批次的讨论热度与规格侧重参考，所有通过出厂校准与 FDR 校验的原装部件均符合整机厂商质量标准。",
+    "rights_notice": "文件中提及的各公司与品牌名称仅用于标识零部件公开来源归属，不代表任何商业背书或贬损评价。相关权利人如对条目准确性或表述有异议，可通过仓库 GitHub Issues 或 Private Security Advisory 提交勘误或移除请求，维护者核实后将及时更新或删除。",
+    "tiers": {
+      "S": {"label": "旗舰批次（一线主力）", "score": 100},
+      "A+": {"label": "高阶批次（核心一线）", "score": 92},
+      "A": {"label": "主流批次（原厂主力）", "score": 85},
+      "A-": {"label": "合规批次（原厂认证）", "score": 78},
+      "B+": {"label": "标准批次（原厂认证）", "score": 72},
+      "B": {"label": "常规批次（原厂合规）", "score": 65},
+      "Unknown": {"label": "待补充/未收录", "score": 75}
+    }
+  },
+  "display_panel": {
+    "G9N": {
+      "supplier": "Samsung Display (三星显示)",
+      "tier": "S",
+      "confidence": "community_mapped",
+      "notes": "三星显示高规格分选 OLED 面板批次，社区样本普遍反馈灰阶均匀度与通透感表现均衡。"
+    },
+    "G9Q": {
+      "supplier": "Samsung Display (三星显示)",
+      "tier": "A+",
+      "confidence": "community_mapped",
+      "notes": "三星显示主力 OLED 面板批次，光学指标与 G9N 同属同一技术体系，日常观感高度接近。"
+    },
+    "G9P": {
+      "supplier": "Samsung Display (三星显示)",
+      "tier": "A",
+      "confidence": "community_mapped",
+      "notes": "三星显示标准量产 OLED 面板批次，通过原厂出厂逐台色彩校准，表现稳定。"
+    },
+    "GVC": {
+      "supplier": "LG Display (LG 显示)",
+      "tier": "A+",
+      "confidence": "community_mapped",
+      "notes": "LG Display 高阶分选 LTPO/OLED 面板批次，色彩风格偏向柔和自然，综合一致性表现良好。"
+    },
+    "GH3": {
+      "supplier": "LG Display (LG 显示)",
+      "tier": "B+",
+      "confidence": "community_mapped",
+      "notes": "LG Display 标准量产 OLED 面板批次，通过原厂色彩管理校准；大角度斜视时色温倾向与三星产线存在面板特性差异。"
+    },
+    "GH5": {
+      "supplier": "LG Display (LG 显示)",
+      "tier": "B+",
+      "confidence": "community_mapped",
+      "notes": "LG Display 标准量产 OLED 面板批次，符合原厂亮度与色域规范。"
+    },
+    "G9L": {
+      "supplier": "LG Display (LG 显示)",
+      "tier": "A-",
+      "confidence": "community_mapped",
+      "notes": "LG Display 原厂认证 OLED 面板批次代码。"
+    },
+    "J5V": {
+      "supplier": "BOE (京东方)",
+      "tier": "B",
+      "confidence": "community_mapped",
+      "notes": "京东方原厂认证 OLED 面板批次，多见于标准版机型或特定供货批次，色调偏温和并符合出厂校色标准。"
+    }
+  },
+  "cover_glass": {
+    "FXR": {
+      "supplier": "康宁超瓷晶玻璃（蓝思/伯恩加工线 FXR）",
+      "tier": "A",
+      "confidence": "community_mapped",
+      "notes": "原装超瓷晶盖板玻璃，不同加工产线在透光率与防护性能上保持统一规格。"
+    }
+  },
+  "battery_pack": {
+    "F8Y": {
+      "supplier": "欣旺达 (Sunwoda Electronic)",
+      "tier": "A+",
+      "confidence": "community_mapped",
+      "notes": "核心一线电池封装供应商，近年多款机型的社区长期跟踪样本中循环容量保持率表现良好。"
+    },
+    "F5D": {
+      "supplier": "德赛电池 (Desay Battery 惠州)",
+      "tier": "A",
+      "confidence": "community_mapped",
+      "notes": "主力电池封装供应商之一，量产规模大、BMS 封装工艺成熟且一致性稳定。"
+    },
+    "C3F": {
+      "supplier": "新普科技 (Simplo Technology)",
+      "tier": "A+",
+      "confidence": "community_mapped",
+      "notes": "资深电池模组封装厂商，广泛配套高端手机与笔记本产品线，长期可靠性稳定。"
+    },
+    "DTP": {
+      "supplier": "新普科技 (Simplo Technology)",
+      "tier": "A+",
+      "confidence": "community_mapped",
+      "notes": "新普科技原厂认证电池封装批次，品质稳定。"
+    },
+    "F9G": {
+      "supplier": "华普科技 (Huapu Technology)",
+      "tier": "A-",
+      "confidence": "community_mapped",
+      "notes": "原厂认证电池封装供应商，符合整机电池循环寿命与安全认证规范。"
+    }
+  },
+  "battery_cell": {
+    "GWL": {
+      "supplier": "原装电芯/封装厂批次 (GWL)",
+      "tier": "A",
+      "confidence": "raw_only",
+      "notes": "来自 AppleSmartBattery ManufacturerData 字段的原厂电芯制造批次码（常见配套一线软包/钢壳电芯）。"
+    },
+    "ATL": {
+      "supplier": "新能源科技 (ATL / TDK)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "消费级高能量密度锂离子电芯主力供应商，能量密度与循环一致性处于行业前列。"
+    },
+    "COSMX": {
+      "supplier": "珠海冠宇 (CosMX)",
+      "tier": "A",
+      "confidence": "confirmed",
+      "notes": "全球主流一线消费电子锂电芯供应商。"
+    }
+  },
+  "camera_module": {
+    "GCF": {
+      "supplier": "LG Innotek (LG 伊诺特)",
+      "tier": "S",
+      "confidence": "community_mapped",
+      "notes": "旗舰摄像头模组主力供应商，承担潜望长焦与高像素传感器位移防抖精密封装。"
+    },
+    "DN8": {
+      "supplier": "LG Innotek (LG 伊诺特)",
+      "tier": "S",
+      "confidence": "community_mapped",
+      "notes": "LG Innotek 后置摄像头模组批次。"
+    },
+    "DNM": {
+      "supplier": "高伟电子 (Cowell Electronics)",
+      "tier": "A+",
+      "confidence": "community_mapped",
+      "notes": "核心摄像头模组主力厂商（立讯精密光学体系），自动化封装洁净度与对焦一致性表现良好。"
+    },
+    "F0W": {
+      "supplier": "富士康 / 夏普光学模组 (Foxconn/Sharp)",
+      "tier": "A",
+      "confidence": "community_mapped",
+      "notes": "主力镜头模组封装供应商，符合原厂光学公差与防抖标定规范。"
+    },
+    "HNQ": {
+      "supplier": "原厂原深感/红外摄像头模组 (HNQ)",
+      "tier": "A",
+      "confidence": "raw_only",
+      "notes": "Face ID 原深感红外摄像头原厂封装序列前缀。"
+    },
+    "HFD": {
+      "supplier": "核心图像传感器模组批次 (HFD)",
+      "tier": "A",
+      "confidence": "raw_only",
+      "notes": "后置超广角传感器 SNUM 批次码。"
+    },
+    "HF9": {
+      "supplier": "核心图像传感器模组批次 (HF9)",
+      "tier": "A",
+      "confidence": "raw_only",
+      "notes": "后置长焦传感器 SNUM 批次码。"
+    }
+  },
+  "taptic_engine": {
+    "GH9": {
+      "supplier": "原装 Taptic Engine 线性马达 (GH9)",
+      "tier": "A",
+      "confidence": "raw_only",
+      "notes": "FDR 出厂封存校验通过的原装线性马达模组（常见由瑞声科技 AAC / 立讯等核心声学马达厂供应）。"
+    }
+  },
+  "wireless_chip": {
+    "centauri": {
+      "supplier": "Apple 自研无线芯片 (N1 / Centauri)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "自研 Wi-Fi 7 + Bluetooth 6 + Thread 一体化无线芯片，侧重低功耗唤醒与系统生态协同。"
+    },
+    "proxima": {
+      "supplier": "Apple 自研无线模块 (Proxima / N1)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "新一代自研无线射频与连接协同架构。"
+    },
+    "broadcom": {
+      "supplier": "Broadcom (博通)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "成熟商用高端 Wi-Fi / 蓝牙射频芯片方案，跨品牌路由器互操作性与稳定性经过长期验证。"
+    }
+  },
+  "baseband": {
+    "qualcomm": {
+      "supplier": "Qualcomm (高通骁龙基带)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "高通骁龙 5G 蜂窝基带（BBMav 架构），支持多载波聚合与广泛的全球运营商频段兼容。"
+    },
+    "apple": {
+      "supplier": "Apple 自研基带 (C 系列)",
+      "tier": "A",
+      "confidence": "confirmed",
+      "notes": "自研 5G 蜂窝基带方案，侧重与主芯片电源管理联动以降低待机及日常联网功耗。"
+    },
+    "intel": {
+      "supplier": "Intel 基带",
+      "tier": "B",
+      "confidence": "confirmed",
+      "notes": "早期 4G LTE 机型采用的英特尔基带方案，符合对应年代整机通信设计规格。"
+    }
+  },
+  "dram": {
+    "samsung": {
+      "supplier": "Samsung Semiconductor (三星半导体)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0x01，三星 LPDDR5/LPDDR5X 内存颗粒，按整机统一时序与功耗规范供货。"
+    },
+    "0x01": {
+      "supplier": "Samsung Semiconductor (三星半导体)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0x01，三星 LPDDR 内存颗粒。"
+    },
+    "hynix": {
+      "supplier": "SK Hynix (SK 海力士)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0x06，SK 海力士 LPDDR5/LPDDR5X 内存颗粒，高频能效控制表现成熟。"
+    },
+    "0x06": {
+      "supplier": "SK Hynix (SK 海力士)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0x06，SK 海力士 LPDDR 内存颗粒。"
+    },
+    "micron": {
+      "supplier": "Micron (美光)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0xFF，美光 LPDDR5/LPDDR5X 内存颗粒，低电压待机功耗特性良好。"
+    },
+    "0xff": {
+      "supplier": "Micron (美光)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0xFF，美光 LPDDR 内存颗粒。"
+    },
+    "nanya": {
+      "supplier": "Nanya Technology (南亚科技)",
+      "tier": "A",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0x05，南亚科技 DRAM 内存颗粒。"
+    }
+  },
+  "storage_nand": {
+    "kioxia": {
+      "supplier": "Kioxia (铠侠 / 原东芝闪存)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "JEDEC 0x98，主力一线 BiCS 3D NAND 闪存颗粒供应商，与自研 NVMe 主控长期协同配套。"
+    },
+    "toshiba": {
+      "supplier": "Kioxia (铠侠 / 原东芝闪存)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "JEDEC 0x98（底层驱动沿用历史 Toshiba 标识），即铠侠 BiCS 3D NAND 闪存颗粒。"
+    },
+    "0x98": {
+      "supplier": "Kioxia (铠侠 / 原东芝闪存)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0x98，铠侠（原东芝）NAND 闪存颗粒。"
+    },
+    "hynix": {
+      "supplier": "SK Hynix (SK 海力士)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "JEDEC 0xAD，高堆叠 4D NAND 闪存供应商，顺序与随机吞吐表现均衡。"
+    },
+    "0xad": {
+      "supplier": "SK Hynix (SK 海力士)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0xAD，SK 海力士 NAND 闪存颗粒。"
+    },
+    "samsung": {
+      "supplier": "Samsung Semiconductor (三星闪存)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "JEDEC 0xEC，三星 V-NAND 闪存颗粒，高负载持续写入一致性表现优异。"
+    },
+    "0xec": {
+      "supplier": "Samsung Semiconductor (三星闪存)",
+      "tier": "S",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0xEC，三星 V-NAND 闪存颗粒。"
+    },
+    "wd": {
+      "supplier": "Western Digital / SanDisk (西数/闪迪)",
+      "tier": "A",
+      "confidence": "confirmed",
+      "notes": "JEDEC 0x45，与铠侠联合研发晶圆产线同源的 BiCS 3D NAND 架构，品质稳定。"
+    },
+    "0x45": {
+      "supplier": "Western Digital / SanDisk (西数/闪迪)",
+      "tier": "A",
+      "confidence": "confirmed",
+      "notes": "JEDEC ID 0x45，西部数据/闪迪 NAND 闪存颗粒。"
+    },
+    "ymtc": {
+      "supplier": "YMTC (长江存储)",
+      "tier": "A",
+      "confidence": "confirmed",
+      "notes": "JEDEC 0x9B，长江存储 Xtacking 架构 3D NAND 闪存颗粒。"
+    },
+    "apple_nvme": {
+      "supplier": "Apple 自研 NVMe 控制器 (ANS Apple Fabric)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "自研 SSD 控制器配合原厂认证 NAND；未读到颗粒 vendor-name 时可结合坏块与 EOL 磨损度综合评估。"
+    }
+  },
+  "sensors": {
+    "bosch": {
+      "supplier": "Bosch Sensortec (博世传感器)",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "主流高精度 MEMS 气压与加速度传感器供应商。"
+    },
+    "tdk": {
+      "supplier": "TDK InvenSense",
+      "tier": "A+",
+      "confidence": "confirmed",
+      "notes": "主流高精度陀螺仪与惯性测量单元 (IMU) 供应商。"
+    }
+  }
+}

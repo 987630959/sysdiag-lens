@@ -1,0 +1,39 @@
+name: "🧩 补充新机型 / 硬件供应商代码 (New Model or Supplier Code)"
+description: "提交未收录的机型标识符、3 位硬件供应商前缀或 JEDEC ID（仅需前 3 位代码，切勿贴完整序列号！）"
+title: "[BOM] 补充代码："
+labels: ["enhancement", "bom-data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > 🔒 **隐私提示**：提交硬件供应商映射时，**只需要提供前 3 位前缀**（如 `G9N`、`F5D`、`DNM`）或 **JEDEC ID**（如 `0x98`）以及机型代号（如 `iPhone18,1`），**请勿粘贴后半段完整部件序列号或整机序列号**！
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: "硬件 / 数据类别"
+      options:
+        - "屏幕面板 (display_panel)"
+        - "电池封装 / 电芯 (battery_pack / battery_cell)"
+        - "运行内存 (dram)"
+        - "闪存存储 (storage_nand)"
+        - "摄像头模组 (camera_module)"
+        - "新机型 / 芯片 / 配件代号 (models.json)"
+        - "其他硬件部件"
+    validations:
+      required: true
+
+  - type: input
+    id: code_prefix
+    attributes:
+      label: "前 3 位前缀 / JEDEC ID / 机型标识符"
+      placeholder: "例如：GH5 / 0x98 / iPhone18,2（不要填完整序列号！）"
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "对应机型与已知供应商线索（选填）"
+      description: "出现在哪款机型上？如果有公开拆解报告、社区统计或驱动字段名（如 vendor-name），欢迎一并附上"
+      placeholder: "例如：iPhone 16 Pro 国行 256G，ioreg raw-panel-serial-number 前三位为 GH5，对应 LG Display"

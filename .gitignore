@@ -1,0 +1,59 @@
+# =====================================================================
+# Personal Data, Diagnostics, Local Configs & Reports (NEVER COMMIT!)
+# =====================================================================
+inbox/*
+!inbox/.gitkeep
+data/
+reports/
+config/devices.local.json
+config/*.local.*
+*.local.json
+*.local.yaml
+*.local.yml
+.agents/rules/local-*.md
+.agents/rules/*.local.md
+.agent/rules/local-*.md
+.agent/rules/*.local.md
+
+# Defense-in-depth: block Apple diagnostic files anywhere in the repo
+sysdiagnose_*
+*sysdiagnose*.tar.gz
+*sysdiagnose*.tgz
+*.tar.gz
+*.tgz
+*.ips
+*.ips.*
+*.PLSQL
+*.EPSQL
+*.BCESQL
+*.XCSQL
+*.logarchive/
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+manifest.json
+device_info.json
+analysis.json
+
+# =====================================================================
+# Python / Build / OS / IDE Artifacts
+# =====================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo

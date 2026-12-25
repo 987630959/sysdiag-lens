@@ -1,0 +1,37 @@
+name: "🐛 Bug 反馈 / 解析异常 (Bug Report)"
+description: "反馈命令行报错、系统版本兼容问题或看板显示异常（请勿上传原始诊断包！）"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > ⚠️ **隐私安全警告 (Privacy Warning)**
+        > **切勿在此上传完整的 `sysdiagnose_*.tar.gz`、`.PLSQL` 数据库或未打码的真实设备序列号 / IMEI / MAC 地址！**
+        > 如需贴出日志片段或截图，请先开启 HTML 看板右上角的「🔒 序列号打码」，或将序列号替换为 `TESTSN0001`。
+
+  - type: input
+    id: env
+    attributes:
+      label: "运行环境与被测设备系统版本"
+      description: "运行本工具的电脑系统 + Python 版本，以及导出日志的设备型号与系统版本"
+      placeholder: "例如：macOS 15.3 (Python 3.12) / 分析 iPhone 16 Pro (iOS 18.4)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: "问题描述与报错输出（已脱敏）"
+      description: "请粘贴终端输出的报错堆栈或现象说明（确认已抹去真实序列号）"
+      render: shell
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: "隐私脱敏确认"
+      options:
+        - label: "我已确认上述内容与截图中不包含真实的完整设备序列号、IMEI、MAC 地址或原始诊断压缩包"
+          required: true

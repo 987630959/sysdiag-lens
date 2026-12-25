@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sysdiag-lens"
+version = "0.1.0"
+description = "Local, zero-dependency sysdiagnose & .ips diagnostic analyzer, hardware BOM supplier inspector, and offline HTML dashboard for iOS, iPadOS, macOS, and watchOS"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [
+  {name = "sparkj"}
+]
+keywords = [
+  "sysdiagnose",
+  "ios",
+  "ipados",
+  "macos",
+  "watchos",
+  "powerlog",
+  "battery-health",
+  "diagnostics",
+  "hardware-bom",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Hardware",
+  "Topic :: System :: Logging",
+  "Topic :: System :: Monitoring",
+  "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/987630959/sysdiag-lens"
+Demo = "https://987630959.github.io/sysdiag-lens/"
+Repository = "https://github.com/987630959/sysdiag-lens.git"
+Issues = "https://github.com/987630959/sysdiag-lens/issues"
+
+[project.scripts]
+sysdiag-lens = "sysdiag_lens.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"sysdiag_lens.builtin_config" = ["*.json"]

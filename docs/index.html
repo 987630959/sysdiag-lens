@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SysDiagLens 诊断仪表盘 — 示例设备 (Demo) (iPhone 17 Pro · DEMO00000001)</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --card-alt: #fbfbfd;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --border: rgba(0, 0, 0, 0.08);
+    --accent: #0071e3;
+    --accent-soft: rgba(0, 113, 227, 0.1);
+    --good: #16a34a;
+    --good-bg: rgba(22, 163, 74, 0.12);
+    --warn: #d97706;
+    --warn-bg: rgba(217, 119, 6, 0.12);
+    --crit: #dc2626;
+    --crit-bg: rgba(220, 38, 38, 0.12);
+    --info: #2563eb;
+    --info-bg: rgba(37, 99, 235, 0.10);
+    --tier-s: #7c3aed;
+    --tier-s-bg: rgba(124, 58, 237, 0.14);
+    --shadow: 0 2px 14px rgba(0, 0, 0, 0.04);
+    --radius: 16px;
+  }
+  [data-theme="dark"] {
+    --bg: #0d0d0f;
+    --card: #18181c;
+    --card-alt: #202026;
+    --text: #f5f5f7;
+    --muted: #a1a1a6;
+    --border: rgba(255, 255, 255, 0.10);
+    --accent: #2997ff;
+    --accent-soft: rgba(41, 151, 255, 0.16);
+    --good: #34d399;
+    --good-bg: rgba(52, 211, 153, 0.15);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.16);
+    --crit: #f87171;
+    --crit-bg: rgba(248, 113, 113, 0.18);
+    --info: #60a5fa;
+    --info-bg: rgba(96, 165, 250, 0.15);
+    --tier-s: #c084fc;
+    --tier-s-bg: rgba(192, 132, 252, 0.18);
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background: color-mix(in srgb, var(--card) 82%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-badge {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg, #0071e3, #5e5ce6);
+    color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 18px;
+  }
+  .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand .sub { font-size: 12px; color: var(--muted); }
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 7px 12px; border-radius: 10px; font-size: 13px; cursor: pointer;
+    transition: all .15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .tabs {
+    max-width: 1280px; margin: 0 auto; padding: 0 24px 10px;
+    display: flex; gap: 6px; overflow-x: auto;
+  }
+  .tab {
+    border: none; background: transparent; color: var(--muted);
+    padding: 8px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; transition: all .15s;
+  }
+  .tab:hover { background: var(--accent-soft); color: var(--text); }
+  .tab.active { background: var(--accent); color: #fff; }
+
+  .container { max-width: 1280px; margin: 22px auto 60px; padding: 0 24px; }
+  .panel { display: none; animation: fadeIn .2s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .grid { display: grid; gap: 16px; }
+  .g-4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .g-3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .g-2 { grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); }
+  @media (max-width: 640px) { .g-2, .g-3 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 { margin: 0 0 14px; font-size: 16px; font-weight: 650; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .kpi-label { font-size: 12.5px; color: var(--muted); }
+  .kpi-val { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 2px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+
+  .pill {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; vertical-align: middle;
+  }
+  .pill-good { background: var(--good-bg); color: var(--good); }
+  .pill-warning { background: var(--warn-bg); color: var(--warn); }
+  .pill-critical { background: var(--crit-bg); color: var(--crit); }
+  .pill-info { background: var(--info-bg); color: var(--info); }
+  .pill-S { background: var(--tier-s-bg); color: var(--tier-s); }
+  .pill-Aplus, .pill-A { background: var(--good-bg); color: var(--good); }
+  .pill-Aminus, .pill-Bplus, .pill-B { background: var(--warn-bg); color: var(--warn); }
+  .pill-Unknown { background: var(--border); color: var(--muted); }
+
+  .finding {
+    border-left: 4px solid var(--info);
+    background: var(--card-alt);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .finding.critical { border-left-color: var(--crit); }
+  .finding.warning { border-left-color: var(--warn); }
+  .finding.good { border-left-color: var(--good); }
+  .finding-title { font-weight: 650; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .finding-detail { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .finding-rec { font-size: 12.5px; color: var(--accent); margin-top: 4px; }
+
+  .score-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .score-label { width: 92px; font-size: 13px; color: var(--muted); }
+  .score-track { flex: 1; height: 9px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 99px; transition: width .4s ease; }
+  .score-num { width: 36px; text-align: right; font-weight: 650; font-size: 13px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { color: var(--accent); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; background: var(--card-alt); padding: 2px 6px; border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .search-input {
+    border: 1px solid var(--border); background: var(--card-alt); color: var(--text);
+    padding: 7px 12px; border-radius: 10px; font-size: 13px; width: 220px;
+  }
+
+  .chart-box { position: relative; width: 100%; min-height: 240px; }
+  .chart-tooltip {
+    position: absolute; pointer-events: none; background: var(--card);
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px;
+    font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+    display: none; z-index: 20; white-space: nowrap;
+  }
+  .hbar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+  .hbar-name { width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar-track { flex: 1; height: 10px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .hbar-fill { height: 100%; background: linear-gradient(90deg, #0071e3, #5e5ce6); border-radius: 99px; }
+  .hbar-val { width: 78px; text-align: right; color: var(--muted); font-size: 12px; }
+
+  .seg-bar { display: flex; height: 22px; border-radius: 10px; overflow: hidden; background: var(--border); margin: 12px 0; }
+  .seg-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+
+  .acc-card {
+    background: var(--card-alt); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+  }
+  .acc-cat { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); font-weight: 700; }
+  .acc-name { font-size: 15px; font-weight: 650; margin: 4px 0 8px; }
+  .meta-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+  .meta-kv strong { color: var(--text); font-weight: 500; }
+  .mt { margin-top: 16px; }
+
+  /* Progressive-disclosure Model BOM Comparison */
+  .bom-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .bom-select {
+    border: 1px solid var(--border); background: var(--card-alt); color: var(--text);
+    padding: 7px 12px; border-radius: 10px; font-size: 13px; max-width: 100%;
+  }
+  .bom-headline {
+    background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    border-radius: 12px; padding: 11px 14px; font-size: 13px; margin-bottom: 14px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center;
+  }
+  .bom-item {
+    border: 1px solid var(--border); border-radius: 14px; background: var(--card-alt);
+    margin-bottom: 12px; overflow: hidden; transition: border-color .18s, box-shadow .18s;
+  }
+  .bom-item.open { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: var(--shadow); background: var(--card); }
+  .bom-head {
+    width: 100%; border: none; background: transparent; color: var(--text); text-align: left;
+    padding: 15px 18px; cursor: pointer; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+  }
+  .bom-head:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .bom-title { font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .bom-spec { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .bom-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+  .bom-chev {
+    display: inline-flex; width: 26px; height: 26px; border-radius: 50%; align-items: center; justify-content: center;
+    background: var(--border); font-size: 12px; transition: transform .2s ease; color: var(--muted);
+  }
+  .bom-item.open .bom-chev { transform: rotate(180deg); background: var(--accent-soft); color: var(--accent); }
+  .bom-body { display: none; padding: 0 18px 18px; border-top: 1px solid var(--border); animation: fadeIn .18s ease; }
+  .bom-item.open .bom-body { display: block; }
+  .bom-intro { font-size: 13px; color: var(--text); margin: 12px 0 6px; }
+  .bom-detect-note { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .bom-row-hit { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .bom-hit-tag {
+    display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 6px;
+    background: var(--accent); color: #fff; font-size: 11px; font-weight: 600;
+  }
+  .bom-advice {
+    margin-top: 12px; padding: 10px 13px; border-radius: 10px; font-size: 12.5px;
+    background: var(--info-bg); color: var(--text); border-left: 3px solid var(--info);
+  }
+  details.raw-bom-details {
+    margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--card); box-shadow: var(--shadow); overflow: hidden;
+  }
+  details.raw-bom-details > summary {
+    padding: 16px 20px; cursor: pointer; font-weight: 650; font-size: 15px;
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+  }
+  details.raw-bom-details > summary::-webkit-details-marker { display: none; }
+  details.raw-bom-details[open] > summary { border-bottom: 1px solid var(--border); }
+  .raw-bom-inner { padding: 16px 20px 20px; }
+  .site-footer {
+    max-width: 1280px; margin: 0 auto 42px; padding: 18px 24px 0;
+    border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.65;
+  }
+  .site-footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-badge" aria-label="SysDiagLens">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><circle cx="11" cy="11" r="2.6"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+      </div>
+      <div>
+        <h1 id="hdrTitle">SysDiagLens 设备诊断仪表盘</h1>
+        <div class="sub" id="hdrSub"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="privacyBtn" onclick="togglePrivacy()">🔓 序列号打码 (截图分享)</button>
+      <button class="btn" id="themeBtn" onclick="toggleTheme()">切换深浅色</button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="overview">总览与告警</button>
+    <button class="tab" data-tab="hardware">硬件与供应商 BOM</button>
+    <button class="tab" data-tab="battery">电池深度分析</button>
+    <button class="tab" data-tab="power">耗电与 App</button>
+    <button class="tab" data-tab="thermal_storage">温控与存储</button>
+    <button class="tab" data-tab="stability_net">稳定性与网络</button>
+    <button class="tab" data-tab="accessories">配套配件</button>
+  </nav>
+</header>
+
+<main class="container">
+  <section id="panel-overview" class="panel active"></section>
+  <section id="panel-hardware" class="panel"></section>
+  <section id="panel-battery" class="panel"></section>
+  <section id="panel-power" class="panel"></section>
+  <section id="panel-thermal_storage" class="panel"></section>
+  <section id="panel-stability_net" class="panel"></section>
+  <section id="panel-accessories" class="panel"></section>
+</main>
+
+<footer class="site-footer">
+  <p><strong>免责声明与数据说明：</strong>本报告由独立开源工具 <strong>SysDiagLens</strong> 在本地离线解析生成。所有健康评分、寿命预测及硬件 BOM 信息整理自用户设备导出的诊断日志、JEDEC 公开标准及公开硬件拆解/社区统计资料，仅供技术研究与日常自检参考，不代表任何官方检测结论，亦不构成产品质量评判或退换货依据。注：「序列号打码」开关仅遮盖页面显示层以便截图，HTML 源文件内仍包含完整原始数据，请勿直接公开传播报告原文件。</p>
+  <p><strong>商标声明：</strong>SysDiagLens 与 Apple Inc. 及其关联公司无任何官方隶属、授权、背书或合作关系。Apple、iPhone、iPad、Mac、MacBook Air、MacBook Pro、Mac mini、Mac Studio、iMac、Apple Watch、Apple Vision Pro、AirPods、Apple Pencil、MagSafe、iOS、iPadOS、macOS、watchOS、visionOS、ProMotion、True Tone、Face ID、AirDrop、iCloud、Finder 等均为 Apple Inc. 在美国及其他国家或地区的商标或注册商标；其余提及的第三方公司与产品名称均可能为各自权利人的商标。</p>
+</footer>
+
+<script>
+window.__REPORT_DATA__ = {"schema_version": "1.0", "generated_at": "2026-12-25T12:00:00", "device": {"serial": "DEMO00000001", "serial_known": true, "platform": "iphone", "model_id": "iPhone18,1", "model_name": "iPhone 17 Pro", "product_name": "iPhone OS", "os_version": "27.3", "build_version": "24C69", "soc": "t8150", "soc_name": "Apple A19 Pro", "region_code": "CH/A", "region_name": "中国大陆国行", "model_number": "DEMO1", "regulatory_model": "A3523", "target_type": "", "memory_gb": 12.0, "disk_gb": 256.0, "alias": "示例设备 (Demo)", "note": "100% 合成演示数据，不含任何真实个人隐私", "display_name": "示例设备 (Demo) (iPhone 17 Pro · DEMO00000001)"}, "snapshot": {"snapshot_id": "2026-12-25_120000_iOS27.3_24C69_DEMO", "device_serial": "DEMO00000001", "platform": "iphone", "source_type": "sysdiagnose_tar", "captured_at": "2026-12-25T12:00:00+08:00", "os_version": "27.3", "build_version": "24C69", "raw_path": "", "archive_filename": "", "file_size_bytes": 0, "sha256": "", "capabilities": ["hardware_ioreg", "fdr_bom", "powerlog_plsql", "powerlog_epsql", "battery_ui", "storage_disks", "storage_nand_asp", "memory_jetsam", "wifi_stats", "airpods"], "ingested_at": ""}, "health_score": 99, "sub_scores": {"battery": 100, "storage": 100, "thermal": 100, "stability": 96, "network": 100, "hardware": 93}, "findings": [{"category": "battery", "severity": "good", "title": "电池健康状态优秀", "detail": "系统显示 96%（实测 95.61%），循环 152 次。", "recommendation": "", "metric_value": "95.61%"}, {"category": "storage", "severity": "good", "title": "存储空间充足（可用 78.4 GB）", "detail": "APFS 容器总容量 255.0 GB，已用 69.3%。", "recommendation": "", "metric_value": "剩 78.4 GB"}, {"category": "storage", "severity": "good", "title": "NAND 闪存健康极佳（0 新增坏块，磨损 EOL 2%）", "detail": "ASPSnapshots 显示运行至今无新增坏块，最大 Band 寿命消耗仅 2%。", "recommendation": "", "metric_value": "EOL 2%"}, {"category": "thermal", "severity": "good", "title": "温控表现优秀（均温 27.8°C，峰值 38.6°C）", "detail": "近期未出现明显过热采样。", "recommendation": "", "metric_value": "峰值 38.6°C"}, {"category": "hardware", "severity": "good", "title": "硬件供应链部件识别完成（参考指数 92.9 / 100）", "detail": "共识别 15 项内部部件，其中 10 项命中高关注度主力批次：屏幕面板 (OLED/LCD)(Samsung S)、运行内存 (DRAM)(Samsung S)、闪存 / SSD 存储(Kioxia A+)、后置主摄模组(高伟电子 A+)、后置超广角模组(LG S)。", "recommendation": "", "metric_value": "92.9 分"}], "components": [{"category": "display_panel", "slot": "display_panel", "display_label": "屏幕面板 (OLED/LCD)", "raw_serial": "G9N00000000000DEMO", "prefix": "G9N", "model": "", "supplier": "Samsung Display (三星显示)", "tier": "S", "tier_label": "旗舰批次（一线主力）", "tier_score": 100, "confidence": "community_mapped", "fdr_verified": true, "notes": "三星显示高规格分选 OLED 面板批次，社区样本普遍反馈灰阶均匀度与通透感表现均衡。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "cover_glass", "slot": "cover_glass", "display_label": "屏幕盖板玻璃", "raw_serial": "FXR00000000000DEMO", "prefix": "FXR", "model": "", "supplier": "康宁超瓷晶玻璃（蓝思/伯恩加工线 FXR）", "tier": "A", "tier_label": "主流批次（原厂主力）", "tier_score": 85, "confidence": "community_mapped", "fdr_verified": null, "notes": "原装超瓷晶盖板玻璃，不同加工产线在透光率与防护性能上保持统一规格。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "dram", "slot": "dram_memory", "display_label": "运行内存 (DRAM)", "raw_serial": "", "prefix": "samsung", "model": "12GB LPDDR5 · Samsung (JEDEC 0x01)", "supplier": "Samsung Semiconductor (三星半导体)", "tier": "S", "tier_label": "旗舰批次（一线主力）", "tier_score": 100, "confidence": "confirmed", "fdr_verified": null, "notes": "JEDEC ID 0x01，三星 LPDDR5/LPDDR5X 内存颗粒，按整机统一时序与功耗规范供货。", "source_file": "ioreg/IODeviceTree.txt (chosen)", "extra": {}}, {"category": "storage_nand", "slot": "storage_ssd", "display_label": "闪存 / SSD 存储", "raw_serial": "000000000000demo", "prefix": "kioxia", "model": "APPLE SSD AP0256Z · tlc_3d_g5_2p_512 · 3-bit TLC", "supplier": "Kioxia (铠侠 / 原东芝闪存)", "tier": "A+", "tier_label": "高阶批次（核心一线）", "tier_score": 92, "confidence": "confirmed", "fdr_verified": true, "notes": "JEDEC 0x98，主力一线 BiCS 3D NAND 闪存颗粒供应商，与自研 NVMe 主控长期协同配套。", "source_file": "ioreg/IOService.txt + ASPSnapshots", "extra": {}}, {"category": "battery_pack", "slot": "battery_pack", "display_label": "电池封装模组", "raw_serial": "F5D00000000000DEMO", "prefix": "F5D", "model": "", "supplier": "德赛电池 (Desay Battery 惠州)", "tier": "A", "tier_label": "主流批次（原厂主力）", "tier_score": 85, "confidence": "community_mapped", "fdr_verified": null, "notes": "主力电池封装供应商之一，量产规模大、BMS 封装工艺成熟且一致性稳定。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "battery_cell", "slot": "battery_cell", "display_label": "电池电芯/制造批次", "raw_serial": "GWL00000000000DEMO", "prefix": "GWL", "model": "", "supplier": "原装电芯/封装厂批次 (GWL)", "tier": "A", "tier_label": "主流批次（原厂主力）", "tier_score": 85, "confidence": "raw_only", "fdr_verified": null, "notes": "来自 AppleSmartBattery ManufacturerData 字段的原厂电芯制造批次码（常见配套一线软包/钢壳电芯）。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "camera_module", "slot": "camera_rear_main", "display_label": "后置主摄模组", "raw_serial": "DNM00000000000DEMO", "prefix": "DNM", "model": "", "supplier": "高伟电子 (Cowell Electronics)", "tier": "A+", "tier_label": "高阶批次（核心一线）", "tier_score": 92, "confidence": "community_mapped", "fdr_verified": null, "notes": "核心摄像头模组主力厂商（立讯精密光学体系），自动化封装洁净度与对焦一致性表现良好。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "camera_module", "slot": "camera_rear_ultrawide", "display_label": "后置超广角模组", "raw_serial": "GCF00000000001DEMO", "prefix": "GCF", "model": "", "supplier": "LG Innotek (LG 伊诺特)", "tier": "S", "tier_label": "旗舰批次（一线主力）", "tier_score": 100, "confidence": "community_mapped", "fdr_verified": null, "notes": "旗舰摄像头模组主力供应商，承担潜望长焦与高像素传感器位移防抖精密封装。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "camera_module", "slot": "camera_rear_tele", "display_label": "后置长焦模组", "raw_serial": "F0W00000000000DEMO", "prefix": "F0W", "model": "", "supplier": "富士康 / 夏普光学模组 (Foxconn/Sharp)", "tier": "A", "tier_label": "主流批次（原厂主力）", "tier_score": 85, "confidence": "community_mapped", "fdr_verified": null, "notes": "主力镜头模组封装供应商，符合原厂光学公差与防抖标定规范。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "camera_module", "slot": "camera_front", "display_label": "前置摄像头模组", "raw_serial": "GCF00000000002DEMO", "prefix": "GCF", "model": "", "supplier": "LG Innotek (LG 伊诺特)", "tier": "S", "tier_label": "旗舰批次（一线主力）", "tier_score": 100, "confidence": "community_mapped", "fdr_verified": null, "notes": "旗舰摄像头模组主力供应商，承担潜望长焦与高像素传感器位移防抖精密封装。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "taptic_engine", "slot": "taptic_engine", "display_label": "Taptic Engine 线性马达", "raw_serial": "GH900000000000DEMO", "prefix": "GH9", "model": "", "supplier": "原装 Taptic Engine 线性马达 (GH9)", "tier": "A", "tier_label": "主流批次（原厂主力）", "tier_score": 85, "confidence": "raw_only", "fdr_verified": true, "notes": "FDR 出厂封存校验通过的原装线性马达模组（常见由瑞声科技 AAC / 立讯等核心声学马达厂供应）。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "wireless_chip", "slot": "wireless_chip", "display_label": "Wi-Fi / 蓝牙无线芯片", "raw_serial": "", "prefix": "centauri", "model": "Centauri (Apple N1)", "supplier": "Apple 自研无线芯片 (N1 / Centauri)", "tier": "S", "tier_label": "旗舰批次（一线主力）", "tier_score": 100, "confidence": "confirmed", "fdr_verified": null, "notes": "自研 Wi-Fi 7 + Bluetooth 6 + Thread 一体化无线芯片，侧重低功耗唤醒与系统生态协同。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "baseband", "slot": "baseband_modem", "display_label": "蜂窝基带芯片", "raw_serial": "", "prefix": "qualcomm", "model": "Snapdragon X80 / FW 2.30.06", "supplier": "Qualcomm (高通骁龙基带)", "tier": "S", "tier_label": "旗舰批次（一线主力）", "tier_score": 100, "confidence": "confirmed", "fdr_verified": null, "notes": "高通骁龙 5G 蜂窝基带（BBMav 架构），支持多载波聚合与广泛的全球运营商频段兼容。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "sensors", "slot": "sensor_bosch", "display_label": "惯性/环境传感器 (Bosch)", "raw_serial": "", "prefix": "bosch", "model": "Bosch", "supplier": "Bosch Sensortec (博世传感器)", "tier": "A+", "tier_label": "高阶批次（核心一线）", "tier_score": 92, "confidence": "confirmed", "fdr_verified": null, "notes": "主流高精度 MEMS 气压与加速度传感器供应商。", "source_file": "ioreg/IOService.txt", "extra": {}}, {"category": "sensors", "slot": "sensor_tdk", "display_label": "惯性/环境传感器 (TDK)", "raw_serial": "", "prefix": "tdk", "model": "TDK", "supplier": "TDK InvenSense", "tier": "A+", "tier_label": "高阶批次（核心一线）", "tier_score": 92, "confidence": "confirmed", "fdr_verified": null, "notes": "主流高精度陀螺仪与惯性测量单元 (IMU) 供应商。", "source_file": "ioreg/IOService.txt", "extra": {}}], "component_changes": [], "accessories": [{"accessory_key": "DEMOAP000001", "category": "airpods", "name": "AirPods Pro 3 MagSafe 充电盒 (USB-C)", "model": "A3122", "serial": "DEMOAP000001", "firmware": "9B47", "manufacturer": "Apple Inc.", "host_serial": "DEMO00000001", "last_seen_at": "2026-12-24T22:15:00", "source_file": "", "metrics": {"daily_log_count": 64}}, {"accessory_key": "watch:Watch7,9:N218bAP", "category": "watch", "name": "Apple Watch Series 10 (46mm GPS)", "model": "Watch7,9", "serial": "", "firmware": "24S310", "manufacturer": "Apple Inc.", "host_serial": "DEMO00000001", "last_seen_at": "2026-12-25T11:40:00", "source_file": "", "metrics": {"hw_model": "N218bAP"}}, {"accessory_key": "adapter:wired:35W", "category": "adapter", "name": "35W 有线 USB-C/PD 充电器", "model": "35W", "serial": "", "firmware": "", "manufacturer": "USB-C PD", "host_serial": "DEMO00000001", "last_seen_at": "2026-12-25T08:30:00", "source_file": "", "metrics": {"watts": 35, "is_wireless": false, "connect_events": 14}}, {"accessory_key": "adapter:wireless:15W", "category": "adapter", "name": "15W 无线/MagSafe 充电器", "model": "Qi2 15W", "serial": "", "firmware": "", "manufacturer": "MagSafe", "host_serial": "DEMO00000001", "last_seen_at": "2026-12-24T23:15:00", "source_file": "", "metrics": {"watts": 15, "is_wireless": true, "connect_events": 9}}], "sections": {"hardware": {"component_count": 15, "avg_supplier_score": 93.8, "fdr": {"ap_ticket": "Trusted", "seal_date": "15/06/2026 08:00:00 GMT", "verified_properties_count": 13}, "nand_asp_health": {"grown_bad_blocks": 0, "factory_bad_blocks": 42, "max_band_cycles": 1480, "max_eol_percent": 2}, "storage_io_stats": {"bytes_read": 2450000000000, "bytes_written": 680000000000, "errors_read": 0, "errors_written": 0}, "model_bom": {"matched_model_id": "iPhone18,1", "requested_model_id": "iPhone18,1", "family": "iPhone 17 Pro", "release_year": 2025, "headline": "A19 Pro (N3P) · 12GB LPDDR5X · 6.3\" 120Hz LTPO (M14) · VC 均热板 · Apple N1 + 高通 X80", "subsystems": [{"key": "display", "title": "屏幕面板 (ProMotion 120Hz LTPO OLED)", "spec": "6.3\" ProMotion 120Hz LTPO OLED（M14 发光材料，最高 3000 nits，抗反射涂层）", "detectable": true, "detect_note": "可从 ioreg raw-panel-serial-number / FDR drp# 精确读取前 3 位批次代码", "perceptibility": "medium", "perceptibility_label": "中等（暗光/大角度侧视等特定场景可能察觉风格差异）", "perceptibility_color": "warn", "summary": "Pro 系列屏幕主要由三星显示与 LG Display 多产线协同供应。由于有机发光材料配方与像素蒸镀公差不同，在极暗光灰阶或大角度斜视时可能呈现轻微色温风格差异。", "rational_advice": "各供应商面板出厂前均经过逐台色彩标定（True Tone / P3 广色域标准一致），日常正面正常亮度观看差异极小，建议以本人实际肉眼舒适度为准，无需盲目追求特定代码。", "matched_suppliers": [{"supplier": "Samsung Display · 高阶分选批次", "tier": "S", "parts": ["屏幕面板 (OLED/LCD) (G9N)"]}], "detected_components": [{"label": "屏幕面板 (OLED/LCD)", "supplier": "Samsung Display (三星显示)", "tier": "S", "prefix": "G9N", "serial": "G9N00000000000DEMO", "model": "", "notes": "三星显示高规格分选 OLED 面板批次，社区样本普遍反馈灰阶均匀度与通透感表现均衡。"}], "suppliers": [{"id": "samsung_g9n", "name": "Samsung Display · 高阶分选批次", "codes": ["G9N"], "tier": "S", "role": "Pro 系列主力供货批次", "tech_diff": "采用三星显示当季旗舰有机发光材料体系（如 M14 等），灰阶分选公差较严", "pros": "纯白与低亮度灰阶均匀性一致性高，大角度侧视色温偏移较小，峰值激发亮度响应积极", "cons": "低亮度高频/低频 PWM 混合调光策略下，个别频闪敏感用户仍需关注自身用眼感受", "matched": true, "matched_parts": ["屏幕面板 (OLED/LCD) (G9N)"]}, {"id": "samsung_g9q_g9p", "name": "Samsung Display · 主力量产批次", "codes": ["G9Q", "G9P"], "tier": "A+", "role": "Pro 系列主力量产批次", "tech_diff": "同属三星显示产线与发光材料体系，按出厂光学分选区间划分为 G9Q 与 G9P", "pros": "峰值亮度、色域覆盖与正面通透度与 G9N 属同一水准，正常使用难以区分", "cons": "极暗环境下纯深灰背景的细微均匀度公差范围按标准量产档位执行", "matched": false, "matched_parts": []}, {"id": "lg_gvc", "name": "LG Display · 高阶分选批次", "codes": ["GVC"], "tier": "A+", "role": "Pro 系列核心供货批次", "tech_diff": "LG Display LTPO OLED 高阶分选产线，默认白点色温调校偏向柔和温润", "pros": "画面观感细腻温和，长时间文字阅读舒适度反馈良好", "cons": "超大角度斜视时色温偏移方向（略偏冷或偏暖）与三星面板特性略有不同", "matched": false, "matched_parts": []}, {"id": "lg_gh3", "name": "LG Display · 标准量产批次", "codes": ["GH3", "GH5", "G9L"], "tier": "B+", "role": "Pro 系列标准量产批次", "tech_diff": "通过原厂认证的 LTPO OLED 标准量产档位，完整支持自适应刷新率与 HDR 显示", "pros": "满足原厂全部色准、HDR 峰值与寿命标准，正面常规观看显示清晰正常", "cons": "大角度侧视色温变化幅度在个体样本间的离散度相对高于高阶分选批次", "matched": false, "matched_parts": []}]}, {"key": "battery", "title": "电池封装模组 & 电芯", "spec": "约 3945–3988 mAh 金属保护壳体结构（德赛 F5D / 欣旺达 F8Y / 新普 C3F / 华普 F9G + ATL/冠宇电芯）", "detectable": true, "detect_note": "可从 AppleSmartBattery.Serial 读取封装厂前缀（F5D/F8Y/C3F/DTP/F9G），并追踪循环、实测容量与内阻 WeightedRa", "perceptibility": "low", "perceptibility_label": "极低（使用环境与充放电习惯影响远大于供应商差异）", "perceptibility_color": "good", "summary": "电池由「电芯制造厂（如 ATL/冠宇等）」与「Pack 模组封装厂（德赛/欣旺达/新普/华普）」分工协作。长期电池健康度主要由环境温度与充放电深度决定。", "rational_advice": "各家原厂认证封装厂均采用统一 BMS 保护规范并共享主流一线电芯体系。评估本机电池状态时，建议直接参考本工具实测的「内阻 WeightedRa」「每百次循环衰减率」与「历史最高温度」，无需因封装厂前缀产生焦虑。", "matched_suppliers": [{"supplier": "德赛电池 (Desay 惠州)", "tier": "A", "parts": ["电池封装模组 (F5D)"]}], "detected_components": [{"label": "电池封装模组", "supplier": "德赛电池 (Desay Battery 惠州)", "tier": "A", "prefix": "F5D", "serial": "F5D00000000000DEMO", "model": "", "notes": "主力电池封装供应商之一，量产规模大、BMS 封装工艺成熟且一致性稳定。"}, {"label": "电池电芯/制造批次", "supplier": "原装电芯/封装厂批次 (GWL)", "tier": "A", "prefix": "GWL", "serial": "GWL00000000000DEMO", "model": "", "notes": "来自 AppleSmartBattery ManufacturerData 字段的原厂电芯制造批次码（常见配套一线软包/钢壳电芯）。"}], "suppliers": [{"id": "batt_simplo", "name": "新普科技 (Simplo)", "codes": ["C3F", "DTP"], "tier": "A+", "role": "资深电池模组封装供应商", "tech_diff": "成熟 BMS 保护板集成与精密封装工艺，常见于 Pro 与笔记本产品线", "pros": "长期循环稳定性与低温放电一致性表现稳健", "cons": "不同批次出厂初始容量冗余（Qmax）随电芯批次存在正常公差波动", "matched": false, "matched_parts": []}, {"id": "batt_sunwoda", "name": "欣旺达 (Sunwoda)", "codes": ["F8Y"], "tier": "A+", "role": "核心电池模组封装供应商", "tech_diff": "广泛配套高能量密度异形与金属壳体电池封装方案", "pros": "近年多代机型社区样本显示循环容量保持率与快充温控表现良好", "cons": "与所有锂电池一致，长期高温边充边高负载使用仍会加速化学老化", "matched": false, "matched_parts": []}, {"id": "batt_desay", "name": "德赛电池 (Desay 惠州)", "codes": ["F5D"], "tier": "A", "role": "主力电池模组封装供应商", "tech_diff": "大规模自动化 Pack 封装主力产线，长期配套一线高密度电芯", "pros": "工艺成熟度高、安全保护与量产一致性经过超大规模市场验证", "cons": "出厂初始超配容量比例在不同生产周期存在常规正负公差", "matched": true, "matched_parts": ["电池封装模组 (F5D)"]}, {"id": "batt_huapu", "name": "华普科技 (Huapu)", "codes": ["F9G"], "tier": "A-", "role": "原厂认证电池模组封装供应商", "tech_diff": "按整机 1000 次循环健康度设计标准认证的合规 Pack 产线", "pros": "完整通过原厂安全、快充协议与寿命标准认证，日常使用体验一致", "cons": "进入供应链时间相对较新，社区超长周期（3 年以上）公开统计样本仍在持续积累", "matched": false, "matched_parts": []}]}, {"key": "ram", "title": "运行内存 (DRAM / PoP 封装)", "spec": "12GB LPDDR5X PoP（三星 / SK 海力士 / 美光三家协同供应）", "detectable": true, "detect_note": "可从 ioreg/IODeviceTree.txt (chosen -> dram-vendor / dram-vendor-id / dram-type / dram-size) 直接读取内存颗粒厂商、JEDEC ID 与物理容量", "perceptibility": "minimal", "perceptibility_label": "几乎无感知（统一整机时序与主控协议管理）", "perceptibility_color": "good", "summary": "运行内存以封装堆叠形式与主芯片协同工作，通过 IODeviceTree 可读出具体颗粒厂商（Samsung 0x01 / SK Hynix 0x06 / Micron 0xFF）；三家均按统一频率、时序与电压规范运行。", "rational_advice": "运行内存属于典型的「零体感差异」部件：实际带宽、延迟与后台留存能力取决于物理容量（如 8GB vs 12GB）和系统内存管理，三家全球主流存储大厂在日常使用中无性能差别。", "matched_suppliers": [{"supplier": "Samsung Semiconductor (三星半导体)", "tier": "S", "parts": ["运行内存 (DRAM) (samsung)"]}], "detected_components": [{"label": "运行内存 (DRAM)", "supplier": "Samsung Semiconductor (三星半导体)", "tier": "S", "prefix": "samsung", "serial": "", "model": "12GB LPDDR5 · Samsung (JEDEC 0x01)", "notes": "JEDEC ID 0x01，三星 LPDDR5/LPDDR5X 内存颗粒，按整机统一时序与功耗规范供货。"}], "suppliers": [{"id": "ram_hynix", "name": "SK Hynix (SK 海力士)", "codes": ["hynix", "0x06"], "tier": "S", "role": "主力 DRAM 供应商", "tech_diff": "先进制程 HKMG LPDDR5/LPDDR5X 工艺，高频信号完整性与能效设计成熟", "pros": "高带宽负载下能效表现均衡，大规模量产稳定性成熟", "cons": "在整机统一锁定 JEDEC/定制时序下，与同规格其他厂商无实际读写速度差异", "matched": false, "matched_parts": []}, {"id": "ram_samsung", "name": "Samsung Semiconductor (三星半导体)", "codes": ["samsung", "0x01"], "tier": "S", "role": "主力 DRAM 供应商", "tech_diff": "EUV 制程 LPDDR5/LPDDR5X 颗粒，超薄封装与温控耐受性经验丰富", "pros": "供货体量大、高温高负载持续运行稳定性成熟", "cons": "在整机统一频率与时序规范下，日常体感与其他两家一致", "matched": true, "matched_parts": ["运行内存 (DRAM) (samsung)"]}, {"id": "ram_micron", "name": "Micron (美光)", "codes": ["micron", "0xff", "0x03"], "tier": "A+", "role": "核心 DRAM 供应商", "tech_diff": "1β nm 级高密度低功耗制程路线，轻负载待机功耗控制优秀", "pros": "低电压待机能效表现良好，长周期可靠性稳定", "cons": "在整机统一时序管理下，吞吐性能与另两家保持一致标准", "matched": false, "matched_parts": []}]}, {"key": "nand", "title": "闪存存储 (NVMe NAND)", "spec": "256GB / 512GB / 1TB NVMe（Apple ANS3 主控 + 铠侠 / 海力士 / 西数 / 三星颗粒）", "detectable": true, "detect_note": "可从 ioreg/IOService.txt (Controller Characteristics -> vendor-name / manufacturer-id / nand-marketing-name / default-bits-per-cell) 读取闪存颗粒厂商、TLC/QLC 类型及 ASPSnapshots 实测磨损", "perceptibility": "minimal", "perceptibility_label": "几乎无感知（统一整机时序与主控协议管理）", "perceptibility_color": "good", "summary": "整机采用自研 ANS 系列 NVMe 控制器配合多家一线 NAND 闪存颗粒；通过 IOService 可识别颗粒厂牌（铠侠/海力士/西数/三星）及单元位数（3-bit TLC / 4-bit QLC），并可读取实测坏块与寿命消耗 EOL%。", "rational_advice": "日常使用中颗粒厂牌本身几乎无体感差距，真正影响读写与寿命的是：① 容量档位（大容量并行通道更多）；② 单元类型（3-bit TLC 持续写入特性异于 4-bit QLC）；③ 保持 15% 以上可用空间并关注实测「新增坏块」与「EOL%」。", "matched_suppliers": [{"supplier": "Kioxia (铠侠 / 原东芝)", "tier": "A+", "parts": ["闪存 / SSD 存储 (kioxia)"]}], "detected_components": [{"label": "闪存 / SSD 存储", "supplier": "Kioxia (铠侠 / 原东芝闪存)", "tier": "A+", "prefix": "kioxia", "serial": "000000000000demo", "model": "APPLE SSD AP0256Z · tlc_3d_g5_2p_512 · 3-bit TLC", "notes": "JEDEC 0x98，主力一线 BiCS 3D NAND 闪存颗粒供应商，与自研 NVMe 主控长期协同配套。"}], "suppliers": [{"id": "nand_kioxia", "name": "Kioxia (铠侠 / 原东芝)", "codes": ["kioxia", "toshiba", "0x98"], "tier": "A+", "role": "长期核心 NAND 供应商（驱动层常显示历史标识 Toshiba）", "tech_diff": "BiCS 3D NAND 架构，与自研 ANS 控制器固件协同历史悠久", "pros": "擦写寿命与长期数据保持稳定性表现均衡，随机读写响应成熟", "cons": "不同容量档位的极限顺序写入峰值主要受并行 Die 数量而非品牌限制", "matched": true, "matched_parts": ["闪存 / SSD 存储 (kioxia)"]}, {"id": "nand_hynix", "name": "SK Hynix (SK 海力士)", "codes": ["hynix", "0xad"], "tier": "A+", "role": "核心主力 NAND 供应商", "tech_diff": "高堆叠 4D NAND 架构，配合主控动态 SLC 缓存吞吐效率高", "pros": "顺序读写吞吐与高密度大容量封装表现稳定", "cons": "日常应用加载体验与同容量其他原厂颗粒无体感差异", "matched": false, "matched_parts": []}, {"id": "nand_wd", "name": "Western Digital / SanDisk (西数/闪迪)", "codes": ["wd", "sandisk", "western", "0x45"], "tier": "A", "role": "核心 NAND 供应商（与铠侠共享合资晶圆研发体系）", "tech_diff": "同源 BiCS 3D NAND 晶圆架构，按整机统一固件与可靠性标准封装测试", "pros": "底层晶圆架构成熟，耐用性与一致性符合原厂规范", "cons": "实际读写速度与同容量铠侠/海力士处于同一性能区间", "matched": false, "matched_parts": []}, {"id": "nand_samsung", "name": "Samsung Semiconductor (三星半导体)", "codes": ["samsung", "0xec"], "tier": "S", "role": "特定容量/批次核心供应商", "tech_diff": "三星 V-NAND 垂直堆叠闪存技术，高负载持续写入一致性良好", "pros": "大文件连续写入稳定性与擦写耐久性表现优异", "cons": "不同机型年代的供货排产占比随供应链调配有所波动", "matched": false, "matched_parts": []}]}, {"key": "camera", "title": "摄像头模组 & CMOS 传感器", "spec": "三 48MP 后置（主摄 + 超广角 + 潜望长焦）+ 18MP 前摄（Sony CMOS + LG Innotek / 高伟 / 富士康模组）", "detectable": true, "detect_note": "可从 ioreg 读取主摄/超广角/长焦/前摄/红外每颗镜头的独立模组序列号前缀", "perceptibility": "low_medium", "perceptibility_label": "低~中（极端微距/弱网对比下偶有细微差异）", "perceptibility_color": "info", "summary": "图像传感器主要由索尼 (Sony) 供应，镜头与防抖马达精密模组封装由 LG Innotek、高伟电子、富士康/夏普等多家厂商按镜头分工协作，单台设备多颗镜头来自不同模组厂属于常态。", "rational_advice": "成像画质核心取决于 CMOS 传感器规格、镜片光学设计与系统 ISP 计算摄影管线；各原厂认证模组厂均经过严格光轴与防抖标定。", "matched_suppliers": [{"supplier": "LG Innotek (LG 伊诺特)", "tier": "S", "parts": ["后置超广角模组 (GCF)", "前置摄像头模组 (GCF)"]}, {"supplier": "高伟电子 (Cowell / 立讯光学体系)", "tier": "A+", "parts": ["后置主摄模组 (DNM)"]}, {"supplier": "富士康 / 夏普光学模组", "tier": "A", "parts": ["后置长焦模组 (F0W)"]}], "detected_components": [{"label": "后置主摄模组", "supplier": "高伟电子 (Cowell Electronics)", "tier": "A+", "prefix": "DNM", "serial": "DNM00000000000DEMO", "model": "", "notes": "核心摄像头模组主力厂商（立讯精密光学体系），自动化封装洁净度与对焦一致性表现良好。"}, {"label": "后置超广角模组", "supplier": "LG Innotek (LG 伊诺特)", "tier": "S", "prefix": "GCF", "serial": "GCF00000000001DEMO", "model": "", "notes": "旗舰摄像头模组主力供应商，承担潜望长焦与高像素传感器位移防抖精密封装。"}, {"label": "后置长焦模组", "supplier": "富士康 / 夏普光学模组 (Foxconn/Sharp)", "tier": "A", "prefix": "F0W", "serial": "F0W00000000000DEMO", "model": "", "notes": "主力镜头模组封装供应商，符合原厂光学公差与防抖标定规范。"}, {"label": "前置摄像头模组", "supplier": "LG Innotek (LG 伊诺特)", "tier": "S", "prefix": "GCF", "serial": "GCF00000000002DEMO", "model": "", "notes": "旗舰摄像头模组主力供应商，承担潜望长焦与高像素传感器位移防抖精密封装。"}], "suppliers": [{"id": "cam_lgi", "name": "LG Innotek (LG 伊诺特)", "codes": ["GCF", "DN8"], "tier": "S", "role": "旗舰高复杂度镜头主力模组厂", "tech_diff": "深耕主动光轴校准（AA）与四重反射棱镜/传感器位移防抖精密组装", "pros": "潜望长焦与大底主摄的防抖标定及边缘解析一致性成熟", "cons": "整机通常会按不同焦段镜头在多家核心模组厂之间平衡分配产能", "matched": true, "matched_parts": ["后置超广角模组 (GCF)", "前置摄像头模组 (GCF)"]}, {"id": "cam_cowell", "name": "高伟电子 (Cowell / 立讯光学体系)", "codes": ["DNM"], "tier": "A+", "role": "核心主力光学模组厂", "tech_diff": "高洁净度自动化 FC 倒装封装产线，广泛覆盖前摄、超广角与主摄模组", "pros": "对焦响应与封装洁净度一致性良好，近年在高端机型供货占比稳步提升", "cons": "不同焦段镜头的具体分配随各代机型排产计划动态调整", "matched": true, "matched_parts": ["后置主摄模组 (DNM)"]}, {"id": "cam_foxconn", "name": "富士康 / 夏普光学模组", "codes": ["F0W"], "tier": "A", "role": "核心光学模组供应商", "tech_diff": "结合光学精密制造与大规模自动化产线标定能力", "pros": "供货稳定，完整符合原厂光学公差、色彩一致性与防抖测试标准", "cons": "日常拍摄画质与同规格其他原厂模组保持同一出厂水准", "matched": true, "matched_parts": ["后置长焦模组 (F0W)"]}]}, {"key": "connectivity", "title": "蜂窝基带 & Wi-Fi/蓝牙无线芯片", "spec": "Qualcomm Snapdragon X80 5G 基带 + Apple 自研 N1 (Centauri) Wi-Fi 7 / BT 6 / Thread", "detectable": true, "detect_note": "可从 PLSQL (PLConfigAgent / PLBBAgent / PLWifiAgent) 与 ioreg 直接识别基带与无线芯片方案", "perceptibility": "medium", "perceptibility_label": "中等（暗光/大角度侧视等特定场景可能察觉风格差异）", "perceptibility_color": "warn", "summary": "同一具体型号内部通常采用统一的基带与无线方案（非随机混供），但不同产品线之间存在方案区分：如旗舰 Pro 系列采用高通 5G 基带 + 自研无线芯片，而轻薄款 Air / e 系列采用自研 C 系列低功耗基带。", "rational_advice": "高通基带方案侧重全球复杂频段、毫米波（特定地区）与弱网多载波吞吐；自研 C 系列基带与 N1 无线芯片则侧重与主芯片深度电源协同以优化待机与日常续航。", "matched_suppliers": [{"supplier": "Qualcomm Snapdragon 5G 基带", "tier": "S", "parts": ["蜂窝基带芯片 (qualcomm)"]}, {"supplier": "Apple 自研 N1 无线芯片 (Centauri)", "tier": "S", "parts": ["Wi-Fi / 蓝牙无线芯片 (centauri)"]}], "detected_components": [{"label": "蜂窝基带芯片", "supplier": "Qualcomm (高通骁龙基带)", "tier": "S", "prefix": "qualcomm", "serial": "", "model": "Snapdragon X80 / FW 2.30.06", "notes": "高通骁龙 5G 蜂窝基带（BBMav 架构），支持多载波聚合与广泛的全球运营商频段兼容。"}, {"label": "Wi-Fi / 蓝牙无线芯片", "supplier": "Apple 自研无线芯片 (N1 / Centauri)", "tier": "S", "prefix": "centauri", "serial": "", "model": "Centauri (Apple N1)", "notes": "自研 Wi-Fi 7 + Bluetooth 6 + Thread 一体化无线芯片，侧重低功耗唤醒与系统生态协同。"}], "suppliers": [{"id": "bb_qcom", "name": "Qualcomm Snapdragon 5G 基带", "codes": ["qualcomm", "BBMav"], "match_slot": "baseband_modem", "tier": "S", "role": "Pro 等主力系列统一标配方案", "tech_diff": "成熟多载波聚合、AI 辅助天线调谐与全球多频段射频前端配套", "pros": "高铁/地库等弱信号切换重连与 5G 峰值吞吐表现成熟稳定", "cons": "弱信号高负载持续 5G 传输时射频功耗开销相对较高", "matched": true, "matched_parts": ["蜂窝基带芯片 (qualcomm)"]}, {"id": "wifi_apple_n1", "name": "Apple 自研 N1 无线芯片 (Centauri)", "codes": ["centauri", "proxima"], "match_slot": "wireless_chip", "tier": "S", "role": "新一代机型标配无线方案", "tech_diff": "单芯片整合 Wi-Fi 7、Bluetooth 6 与 Thread 协议栈", "pros": "与操作系统低功耗后台唤醒、热点及近场定位协同效率高", "cons": "建议保持系统版本更新以获得针对不同品牌 Mesh 路由器的持续漫游优化", "matched": true, "matched_parts": ["Wi-Fi / 蓝牙无线芯片 (centauri)"]}, {"id": "wifi_broadcom", "name": "Broadcom 博通无线芯片 (BCM438x)", "codes": ["broadcom"], "match_slot": "wireless_chip", "tier": "A+", "role": "iPhone 13 ~ 16 系列统一标配方案", "tech_diff": "成熟商用 Wi-Fi 6 / 6E / 7 与蓝牙射频架构", "pros": "跨年代企业级与家用路由器兼容性经过长期广泛验证", "cons": "待机协同功耗架构属于上一代独立射频方案", "matched": false, "matched_parts": []}, {"id": "bb_apple_c1", "name": "Apple 自研 5G 基带 (C1 / C1X 及后续系列)", "codes": ["apple"], "match_slot": "baseband_modem", "tier": "A", "role": "e 系列 / Air 等能效优先机型标配方案", "tech_diff": "自研蜂窝基带与主 SoC 电源及调度策略深度联动", "pros": "5G 日常待机与轻中度联网能效表现突出，有助于延长轻薄机身续航", "cons": "按产品定位未配置部分地区毫米波 (mmWave) 频段硬件", "matched": false, "matched_parts": []}]}]}, "bom_catalog": {"perceptibility_levels": {"medium": {"label": "中等（暗光/大角度侧视等特定场景可能察觉风格差异）", "color": "warn"}, "low_medium": {"label": "低~中（极端微距/弱网对比下偶有细微差异）", "color": "info"}, "low": {"label": "极低（使用环境与充放电习惯影响远大于供应商差异）", "color": "good"}, "minimal": {"label": "几乎无感知（统一整机时序与主控协议管理）", "color": "good"}}, "blueprints": {"display_pro_ltpo": {"key": "display", "title": "屏幕面板 (ProMotion 120Hz LTPO OLED)", "detectable": true, "detect_note": "可从 ioreg raw-panel-serial-number / FDR drp# 精确读取前 3 位批次代码", "match_slots": ["display_panel"], "perceptibility": "medium", "summary": "Pro 系列屏幕主要由三星显示与 LG Display 多产线协同供应。由于有机发光材料配方与像素蒸镀公差不同，在极暗光灰阶或大角度斜视时可能呈现轻微色温风格差异。", "rational_advice": "各供应商面板出厂前均经过逐台色彩标定（True Tone / P3 广色域标准一致），日常正面正常亮度观看差异极小，建议以本人实际肉眼舒适度为准，无需盲目追求特定代码。", "suppliers": [{"id": "samsung_g9n", "name": "Samsung Display · 高阶分选批次", "codes": ["G9N"], "tier": "S", "role": "Pro 系列主力供货批次", "tech_diff": "采用三星显示当季旗舰有机发光材料体系（如 M14 等），灰阶分选公差较严", "pros": "纯白与低亮度灰阶均匀性一致性高，大角度侧视色温偏移较小，峰值激发亮度响应积极", "cons": "低亮度高频/低频 PWM 混合调光策略下，个别频闪敏感用户仍需关注自身用眼感受"}, {"id": "samsung_g9q_g9p", "name": "Samsung Display · 主力量产批次", "codes": ["G9Q", "G9P"], "tier": "A+", "role": "Pro 系列主力量产批次", "tech_diff": "同属三星显示产线与发光材料体系，按出厂光学分选区间划分为 G9Q 与 G9P", "pros": "峰值亮度、色域覆盖与正面通透度与 G9N 属同一水准，正常使用难以区分", "cons": "极暗环境下纯深灰背景的细微均匀度公差范围按标准量产档位执行"}, {"id": "lg_gvc", "name": "LG Display · 高阶分选批次", "codes": ["GVC"], "tier": "A+", "role": "Pro 系列核心供货批次", "tech_diff": "LG Display LTPO OLED 高阶分选产线，默认白点色温调校偏向柔和温润", "pros": "画面观感细腻温和，长时间文字阅读舒适度反馈良好", "cons": "超大角度斜视时色温偏移方向（略偏冷或偏暖）与三星面板特性略有不同"}, {"id": "lg_gh3", "name": "LG Display · 标准量产批次", "codes": ["GH3", "GH5", "G9L"], "tier": "B+", "role": "Pro 系列标准量产批次", "tech_diff": "通过原厂认证的 LTPO OLED 标准量产档位，完整支持自适应刷新率与 HDR 显示", "pros": "满足原厂全部色准、HDR 峰值与寿命标准，正面常规观看显示清晰正常", "cons": "大角度侧视色温变化幅度在个体样本间的离散度相对高于高阶分选批次"}]}, "display_std_oled": {"key": "display", "title": "屏幕面板 (OLED)", "detectable": true, "detect_note": "可从 ioreg raw-panel-serial-number / FDR drp# 精确读取前 3 位批次代码", "match_slots": ["display_panel"], "perceptibility": "medium", "summary": "标准版及 e 系列屏幕通常由三星显示、LG Display、京东方等多家面板厂协同供应，正面色准均按统一标准校色，差异主要体现在色温风格与斜视特性。", "rational_advice": "各家面板均符合整机出厂亮度、色准与可靠性规范；无论命中哪家，只要自身日常观看无明显阴阳屏或不适感即为合格好屏。", "suppliers": [{"id": "samsung_std", "name": "Samsung Display (三星显示)", "codes": ["G9N", "G9Q", "G9P"], "tier": "S", "role": "主力供应商之一", "tech_diff": "成熟 OLED 发光材料体系，发光效率与像素均匀性控制成熟", "pros": "侧视色温稳定性好、户外强光激发清晰度高", "cons": "默认观感偏清亮锐利，部分偏好暖色护眼风格的用户习惯开启原彩显示调节"}, {"id": "lg_std", "name": "LG Display (LG 显示)", "codes": ["GVC", "GH3", "GH5"], "tier": "A", "role": "核心供应商之一", "tech_diff": "色彩调校偏向自然柔和，包含 GVC 与 GH3/GH5 等不同量产批次", "pros": "正面色彩过渡自然，低亮度阅读观感温和", "cons": "大角度倾斜观看时可能出现面板固有的轻微冷暖色偏特性"}, {"id": "boe_std", "name": "BOE (京东方)", "codes": ["J5V", "B02", "B03"], "tier": "B", "role": "标准版主力合规供应商之一", "tech_diff": "成熟柔性 OLED 量产线，色调自然偏暖，通过整机厂商光学与寿命认证", "pros": "正面色彩舒适柔和，完整支持原厂亮度、原彩显示与广色域标准", "cons": "极暗光纯灰测试图下的细微均匀度个体差异受批次公差影响"}]}, "ram_lpddr5x": {"key": "ram", "title": "运行内存 (DRAM / PoP 封装)", "detectable": true, "detect_note": "可从 ioreg/IODeviceTree.txt (chosen -> dram-vendor / dram-vendor-id / dram-type / dram-size) 直接读取内存颗粒厂商、JEDEC ID 与物理容量", "match_slots": ["dram_memory"], "perceptibility": "minimal", "summary": "运行内存以封装堆叠形式与主芯片协同工作，通过 IODeviceTree 可读出具体颗粒厂商（Samsung 0x01 / SK Hynix 0x06 / Micron 0xFF）；三家均按统一频率、时序与电压规范运行。", "rational_advice": "运行内存属于典型的「零体感差异」部件：实际带宽、延迟与后台留存能力取决于物理容量（如 8GB vs 12GB）和系统内存管理，三家全球主流存储大厂在日常使用中无性能差别。", "suppliers": [{"id": "ram_hynix", "name": "SK Hynix (SK 海力士)", "codes": ["hynix", "0x06"], "tier": "S", "role": "主力 DRAM 供应商", "tech_diff": "先进制程 HKMG LPDDR5/LPDDR5X 工艺，高频信号完整性与能效设计成熟", "pros": "高带宽负载下能效表现均衡，大规模量产稳定性成熟", "cons": "在整机统一锁定 JEDEC/定制时序下，与同规格其他厂商无实际读写速度差异"}, {"id": "ram_samsung", "name": "Samsung Semiconductor (三星半导体)", "codes": ["samsung", "0x01"], "tier": "S", "role": "主力 DRAM 供应商", "tech_diff": "EUV 制程 LPDDR5/LPDDR5X 颗粒，超薄封装与温控耐受性经验丰富", "pros": "供货体量大、高温高负载持续运行稳定性成熟", "cons": "在整机统一频率与时序规范下，日常体感与其他两家一致"}, {"id": "ram_micron", "name": "Micron (美光)", "codes": ["micron", "0xff", "0x03"], "tier": "A+", "role": "核心 DRAM 供应商", "tech_diff": "1β nm 级高密度低功耗制程路线，轻负载待机功耗控制优秀", "pros": "低电压待机能效表现良好，长周期可靠性稳定", "cons": "在整机统一时序管理下，吞吐性能与另两家保持一致标准"}]}, "nand_flash": {"key": "nand", "title": "闪存存储 (NVMe NAND)", "detectable": true, "detect_note": "可从 ioreg/IOService.txt (Controller Characteristics -> vendor-name / manufacturer-id / nand-marketing-name / default-bits-per-cell) 读取闪存颗粒厂商、TLC/QLC 类型及 ASPSnapshots 实测磨损", "match_slots": ["storage_ssd"], "perceptibility": "minimal", "summary": "整机采用自研 ANS 系列 NVMe 控制器配合多家一线 NAND 闪存颗粒；通过 IOService 可识别颗粒厂牌（铠侠/海力士/西数/三星）及单元位数（3-bit TLC / 4-bit QLC），并可读取实测坏块与寿命消耗 EOL%。", "rational_advice": "日常使用中颗粒厂牌本身几乎无体感差距，真正影响读写与寿命的是：① 容量档位（大容量并行通道更多）；② 单元类型（3-bit TLC 持续写入特性异于 4-bit QLC）；③ 保持 15% 以上可用空间并关注实测「新增坏块」与「EOL%」。", "suppliers": [{"id": "nand_kioxia", "name": "Kioxia (铠侠 / 原东芝)", "codes": ["kioxia", "toshiba", "0x98"], "tier": "A+", "role": "长期核心 NAND 供应商（驱动层常显示历史标识 Toshiba）", "tech_diff": "BiCS 3D NAND 架构，与自研 ANS 控制器固件协同历史悠久", "pros": "擦写寿命与长期数据保持稳定性表现均衡，随机读写响应成熟", "cons": "不同容量档位的极限顺序写入峰值主要受并行 Die 数量而非品牌限制"}, {"id": "nand_hynix", "name": "SK Hynix (SK 海力士)", "codes": ["hynix", "0xad"], "tier": "A+", "role": "核心主力 NAND 供应商", "tech_diff": "高堆叠 4D NAND 架构，配合主控动态 SLC 缓存吞吐效率高", "pros": "顺序读写吞吐与高密度大容量封装表现稳定", "cons": "日常应用加载体验与同容量其他原厂颗粒无体感差异"}, {"id": "nand_wd", "name": "Western Digital / SanDisk (西数/闪迪)", "codes": ["wd", "sandisk", "western", "0x45"], "tier": "A", "role": "核心 NAND 供应商（与铠侠共享合资晶圆研发体系）", "tech_diff": "同源 BiCS 3D NAND 晶圆架构，按整机统一固件与可靠性标准封装测试", "pros": "底层晶圆架构成熟，耐用性与一致性符合原厂规范", "cons": "实际读写速度与同容量铠侠/海力士处于同一性能区间"}, {"id": "nand_samsung", "name": "Samsung Semiconductor (三星半导体)", "codes": ["samsung", "0xec"], "tier": "S", "role": "特定容量/批次核心供应商", "tech_diff": "三星 V-NAND 垂直堆叠闪存技术，高负载持续写入一致性良好", "pros": "大文件连续写入稳定性与擦写耐久性表现优异", "cons": "不同机型年代的供货排产占比随供应链调配有所波动"}]}, "battery_pack_cell": {"key": "battery", "title": "电池封装模组 & 电芯", "detectable": true, "detect_note": "可从 AppleSmartBattery.Serial 读取封装厂前缀（F5D/F8Y/C3F/DTP/F9G），并追踪循环、实测容量与内阻 WeightedRa", "match_slots": ["battery_pack", "battery_cell"], "perceptibility": "low", "summary": "电池由「电芯制造厂（如 ATL/冠宇等）」与「Pack 模组封装厂（德赛/欣旺达/新普/华普）」分工协作。长期电池健康度主要由环境温度与充放电深度决定。", "rational_advice": "各家原厂认证封装厂均采用统一 BMS 保护规范并共享主流一线电芯体系。评估本机电池状态时，建议直接参考本工具实测的「内阻 WeightedRa」「每百次循环衰减率」与「历史最高温度」，无需因封装厂前缀产生焦虑。", "suppliers": [{"id": "batt_simplo", "name": "新普科技 (Simplo)", "codes": ["C3F", "DTP"], "tier": "A+", "role": "资深电池模组封装供应商", "tech_diff": "成熟 BMS 保护板集成与精密封装工艺，常见于 Pro 与笔记本产品线", "pros": "长期循环稳定性与低温放电一致性表现稳健", "cons": "不同批次出厂初始容量冗余（Qmax）随电芯批次存在正常公差波动"}, {"id": "batt_sunwoda", "name": "欣旺达 (Sunwoda)", "codes": ["F8Y"], "tier": "A+", "role": "核心电池模组封装供应商", "tech_diff": "广泛配套高能量密度异形与金属壳体电池封装方案", "pros": "近年多代机型社区样本显示循环容量保持率与快充温控表现良好", "cons": "与所有锂电池一致，长期高温边充边高负载使用仍会加速化学老化"}, {"id": "batt_desay", "name": "德赛电池 (Desay 惠州)", "codes": ["F5D"], "tier": "A", "role": "主力电池模组封装供应商", "tech_diff": "大规模自动化 Pack 封装主力产线，长期配套一线高密度电芯", "pros": "工艺成熟度高、安全保护与量产一致性经过超大规模市场验证", "cons": "出厂初始超配容量比例在不同生产周期存在常规正负公差"}, {"id": "batt_huapu", "name": "华普科技 (Huapu)", "codes": ["F9G"], "tier": "A-", "role": "原厂认证电池模组封装供应商", "tech_diff": "按整机 1000 次循环健康度设计标准认证的合规 Pack 产线", "pros": "完整通过原厂安全、快充协议与寿命标准认证，日常使用体验一致", "cons": "进入供应链时间相对较新，社区超长周期（3 年以上）公开统计样本仍在持续积累"}]}, "camera_pro": {"key": "camera", "title": "摄像头模组 & CMOS 传感器", "detectable": true, "detect_note": "可从 ioreg 读取主摄/超广角/长焦/前摄/红外每颗镜头的独立模组序列号前缀", "match_slots": ["camera_rear_main", "camera_rear_ultrawide", "camera_rear_tele", "camera_front"], "perceptibility": "low_medium", "summary": "图像传感器主要由索尼 (Sony) 供应，镜头与防抖马达精密模组封装由 LG Innotek、高伟电子、富士康/夏普等多家厂商按镜头分工协作，单台设备多颗镜头来自不同模组厂属于常态。", "rational_advice": "成像画质核心取决于 CMOS 传感器规格、镜片光学设计与系统 ISP 计算摄影管线；各原厂认证模组厂均经过严格光轴与防抖标定。", "suppliers": [{"id": "cam_lgi", "name": "LG Innotek (LG 伊诺特)", "codes": ["GCF", "DN8"], "tier": "S", "role": "旗舰高复杂度镜头主力模组厂", "tech_diff": "深耕主动光轴校准（AA）与四重反射棱镜/传感器位移防抖精密组装", "pros": "潜望长焦与大底主摄的防抖标定及边缘解析一致性成熟", "cons": "整机通常会按不同焦段镜头在多家核心模组厂之间平衡分配产能"}, {"id": "cam_cowell", "name": "高伟电子 (Cowell / 立讯光学体系)", "codes": ["DNM"], "tier": "A+", "role": "核心主力光学模组厂", "tech_diff": "高洁净度自动化 FC 倒装封装产线，广泛覆盖前摄、超广角与主摄模组", "pros": "对焦响应与封装洁净度一致性良好，近年在高端机型供货占比稳步提升", "cons": "不同焦段镜头的具体分配随各代机型排产计划动态调整"}, {"id": "cam_foxconn", "name": "富士康 / 夏普光学模组", "codes": ["F0W"], "tier": "A", "role": "核心光学模组供应商", "tech_diff": "结合光学精密制造与大规模自动化产线标定能力", "pros": "供货稳定，完整符合原厂光学公差、色彩一致性与防抖测试标准", "cons": "日常拍摄画质与同规格其他原厂模组保持同一出厂水准"}]}, "connectivity_17pro": {"key": "connectivity", "title": "蜂窝基带 & Wi-Fi/蓝牙无线芯片", "detectable": true, "detect_note": "可从 PLSQL (PLConfigAgent / PLBBAgent / PLWifiAgent) 与 ioreg 直接识别基带与无线芯片方案", "match_slots": ["baseband_modem", "wireless_chip"], "perceptibility": "medium", "summary": "同一具体型号内部通常采用统一的基带与无线方案（非随机混供），但不同产品线之间存在方案区分：如旗舰 Pro 系列采用高通 5G 基带 + 自研无线芯片，而轻薄款 Air / e 系列采用自研 C 系列低功耗基带。", "rational_advice": "高通基带方案侧重全球复杂频段、毫米波（特定地区）与弱网多载波吞吐；自研 C 系列基带与 N1 无线芯片则侧重与主芯片深度电源协同以优化待机与日常续航。", "suppliers": [{"id": "bb_qcom", "name": "Qualcomm Snapdragon 5G 基带", "codes": ["qualcomm", "BBMav"], "match_slot": "baseband_modem", "tier": "S", "role": "Pro 等主力系列统一标配方案", "tech_diff": "成熟多载波聚合、AI 辅助天线调谐与全球多频段射频前端配套", "pros": "高铁/地库等弱信号切换重连与 5G 峰值吞吐表现成熟稳定", "cons": "弱信号高负载持续 5G 传输时射频功耗开销相对较高"}, {"id": "wifi_apple_n1", "name": "Apple 自研 N1 无线芯片 (Centauri)", "codes": ["centauri", "proxima"], "match_slot": "wireless_chip", "tier": "S", "role": "新一代机型标配无线方案", "tech_diff": "单芯片整合 Wi-Fi 7、Bluetooth 6 与 Thread 协议栈", "pros": "与操作系统低功耗后台唤醒、热点及近场定位协同效率高", "cons": "建议保持系统版本更新以获得针对不同品牌 Mesh 路由器的持续漫游优化"}, {"id": "wifi_broadcom", "name": "Broadcom 博通无线芯片 (BCM438x)", "codes": ["broadcom"], "match_slot": "wireless_chip", "tier": "A+", "role": "iPhone 13 ~ 16 系列统一标配方案", "tech_diff": "成熟商用 Wi-Fi 6 / 6E / 7 与蓝牙射频架构", "pros": "跨年代企业级与家用路由器兼容性经过长期广泛验证", "cons": "待机协同功耗架构属于上一代独立射频方案"}, {"id": "bb_apple_c1", "name": "Apple 自研 5G 基带 (C1 / C1X 及后续系列)", "codes": ["apple"], "match_slot": "baseband_modem", "tier": "A", "role": "e 系列 / Air 等能效优先机型标配方案", "tech_diff": "自研蜂窝基带与主 SoC 电源及调度策略深度联动", "pros": "5G 日常待机与轻中度联网能效表现突出，有助于延长轻薄机身续航", "cons": "按产品定位未配置部分地区毫米波 (mmWave) 频段硬件"}]}}, "models": {"iPhone19,2": {"family": "iPhone 18 Pro / 18 Pro Max", "aliases": ["iPhone19,3", "iPhone19,7"], "release_year": 2026, "headline": "A20 Pro (2nm) · 12GB LPDDR5X · 6.3\"/6.9\" 120Hz LTPO OLED · 自研无线 + 5G 基带", "specs": {"display": "6.3\" (Pro) / 6.9\" (Pro Max) ProMotion 120Hz LTPO OLED（三星显示 / LG Display 供应）", "ram": "12GB LPDDR5X-9600（三星 / SK 海力士 / 美光协同供应）", "nand": "256GB / 512GB / 1TB / 2TB NVMe（自研 ANS 主控 + 一线 3D NAND 颗粒）", "battery": "高能量密度电池模组（德赛 / 欣旺达 / 新普 / 华普等原厂认证封装）", "camera": "三 48MP 后置影像系统 + 高像素前摄（Sony CMOS + LG Innotek / 高伟 / 富士康模组）", "connectivity": "5G 蜂窝基带 + 自研 Wi-Fi 7 / Bluetooth 6 / Thread 无线芯片"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone19,4": {"family": "iPhone Duo", "release_year": 2026, "headline": "A20 Pro (2nm) · 12GB LPDDR5X · 7.6\" 折叠 ProMotion LTPO OLED · 超薄高密度双电芯架构", "specs": {"display": "7.6\" 柔性折叠 ProMotion 120Hz LTPO OLED", "ram": "12GB LPDDR5X-9600（三星 / SK 海力士 / 美光）", "nand": "256GB / 512GB / 1TB / 2TB NVMe", "battery": "超薄高硅高密度电池模组（原厂认证一线封装）", "camera": "多焦段 48MP 超薄光学模组（Sony CMOS + 一线精密模组厂封装）", "connectivity": "高能效 5G 基带 + 自研 Wi-Fi 7 / Bluetooth 6 / Thread 无线芯片"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone18,5": {"family": "iPhone 17e", "release_year": 2026, "headline": "A19 · 8GB LPDDR5X · 6.1\" Super Retina XDR OLED · 自研低功耗 5G 基带", "specs": {"display": "6.1\" Super Retina XDR OLED（三星 / LG / 京东方多厂协同供应）", "ram": "8GB LPDDR5X（SK 海力士 / 三星 / 美光）", "nand": "256GB / 512GB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "高密度长续航电池模组（德赛 / 欣旺达 / 新普 / 华普）", "camera": "48MP 融合主摄 + 原深感前摄", "connectivity": "自研 C 系列低功耗 5G 基带 + Wi-Fi / 蓝牙无线芯片"}, "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone18,1": {"family": "iPhone 17 Pro", "release_year": 2025, "headline": "A19 Pro (N3P) · 12GB LPDDR5X · 6.3\" 120Hz LTPO (M14) · VC 均热板 · Apple N1 + 高通 X80", "specs": {"display": "6.3\" ProMotion 120Hz LTPO OLED（M14 发光材料，最高 3000 nits，抗反射涂层）", "ram": "12GB LPDDR5X PoP（三星 / SK 海力士 / 美光三家协同供应）", "nand": "256GB / 512GB / 1TB NVMe（Apple ANS3 主控 + 铠侠 / 海力士 / 西数 / 三星颗粒）", "battery": "约 3945–3988 mAh 金属保护壳体结构（德赛 F5D / 欣旺达 F8Y / 新普 C3F / 华普 F9G + ATL/冠宇电芯）", "camera": "三 48MP 后置（主摄 + 超广角 + 潜望长焦）+ 18MP 前摄（Sony CMOS + LG Innotek / 高伟 / 富士康模组）", "connectivity": "Qualcomm Snapdragon X80 5G 基带 + Apple 自研 N1 (Centauri) Wi-Fi 7 / BT 6 / Thread"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone18,2": {"family": "iPhone 17 Pro Max", "release_year": 2025, "headline": "A19 Pro (N3P) · 12GB LPDDR5X · 6.9\" 120Hz LTPO (M14) · VC 均热板 · Apple N1 + 高通 X80", "specs": {"display": "6.9\" ProMotion 120Hz LTPO OLED（M14 发光材料，三星显示与 LG Display 协同供应）", "ram": "12GB LPDDR5X PoP（三星 / SK 海力士 / 美光协同供应）", "nand": "256GB / 512GB / 1TB / 2TB NVMe（Apple ANS3 主控 + 铠侠 / 海力士 / 西数 / 三星）", "battery": "约 4800–5000 mAh 金属保护结构（德赛 / 欣旺达 / 新普 / 华普）", "camera": "三 48MP 后置 + 18MP 前摄（Sony CMOS + LG Innotek / 高伟 / 富士康模组）", "connectivity": "Qualcomm Snapdragon X80 5G + Apple 自研 N1 (Centauri)"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone18,3": {"family": "iPhone 17", "release_year": 2025, "headline": "A19 · 8GB LPDDR5X · 6.3\" 120Hz LTPO OLED · Apple N1 + 高通基带", "specs": {"display": "6.3\" 120Hz LTPO OLED（三星 / LG / 京东方协同供应）", "ram": "8GB LPDDR5X PoP（SK 海力士 / 三星 / 美光协同供应）", "nand": "256GB / 512GB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "约 3692 mAh（德赛 / 欣旺达 / 新普 / 华普）", "camera": "48MP 双摄 + 18MP 前摄（Sony CMOS + 高伟 / LG Innotek / 富士康）", "connectivity": "Qualcomm 5G 基带 + Apple 自研 N1 (Centauri)"}, "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone18,4": {"family": "iPhone 17 Air", "release_year": 2025, "headline": "A19 Pro · 12GB LPDDR5X · 超薄钛金属 · Apple 自研 C1X 基带 + N1 无线芯片", "specs": {"display": "6.5\" 120Hz LTPO OLED（三星显示与 LG Display 协同供应）", "ram": "12GB LPDDR5X PoP（SK 海力士 / 三星 / 美光）", "nand": "256GB / 512GB / 1TB NVMe", "battery": "超薄高密度钢壳电池约 3149 mAh（德赛 / 欣旺达 / 新普 + 高硅电芯）", "camera": "单 48MP 主摄 + 18MP 前摄", "connectivity": "Apple 自研 C1X 5G 基带（能效优先）+ Apple 自研 N1 Wi-Fi 7"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone17,1": {"family": "iPhone 16 Pro / 16 Pro Max", "aliases": ["iPhone17,2"], "release_year": 2024, "headline": "A18 Pro · 8GB LPDDR5X · 6.3\"/6.9\" M14 LTPO · 钢壳电池(16 Pro) · 博通 Wi-Fi 7 + 高通 X71", "specs": {"display": "6.3\"/6.9\" 120Hz LTPO OLED（M14 材料，三星 G9N/G9Q/G9P + LG GVC/GH3）", "ram": "8GB LPDDR5X（SK 海力士 / 美光 / 三星）", "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "3582 mAh 钢壳(Pro) / 4685 mAh 软包(Pro Max)（德赛 / 欣旺达 / 新普 / 华普）", "camera": "48MP 主摄 + 48MP 超广角 + 12MP 5x 潜望长焦（LG Innotek / 高伟 / 富士康）", "connectivity": "Qualcomm Snapdragon X71 5G + Broadcom Wi-Fi 7"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone17,3": {"family": "iPhone 16 / 16 Plus / 16e", "aliases": ["iPhone17,4", "iPhone17,5"], "release_year": 2024, "headline": "A18 · 8GB LPDDR5X · 60Hz OLED · 16e 搭载 Apple 自研 C1 基带", "specs": {"display": "6.1\"/6.7\" 60Hz OLED（三星 / LG / 京东方协同供应）", "ram": "8GB LPDDR5X（SK 海力士 / 美光 / 三星）", "nand": "128GB / 256GB / 512GB NVMe", "battery": "3561 / 4674 / 4005 mAh（德赛 / 欣旺达 / 新普 / 华普）", "camera": "48MP 主摄（16/Plus 配 12MP 超广角）", "connectivity": "16/Plus 为高通 X71 + 博通 Wi-Fi 7；16e 为 Apple 自研 C1 5G 基带"}, "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone16,1": {"family": "iPhone 15 Pro / 15 Pro Max", "aliases": ["iPhone16,2"], "release_year": 2023, "headline": "A17 Pro (N3B) · 8GB LPDDR5 · 钛金属 · 博通 Wi-Fi 6E + 高通 X70", "specs": {"display": "6.1\"/6.7\" 120Hz LTPO OLED（三星 G9N/G9Q/G9P + LG GVC/GH3）", "ram": "8GB LPDDR5（SK 海力士 / 美光 / 三星）", "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "3274 / 4422 mAh（德赛 F5D / 欣旺达 F8Y / 新普 / 华普 F9G）", "camera": "48MP 主摄 + 12MP 超广角 + 长焦（Pro Max 配 5x 潜望长焦）", "connectivity": "Qualcomm Snapdragon X70 5G + Broadcom Wi-Fi 6E"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone15,4": {"family": "iPhone 15 / 15 Plus", "aliases": ["iPhone15,5"], "release_year": 2023, "headline": "A16 Bionic · 6GB LPDDR5 · 灵动岛 60Hz OLED · 高通 X70 · 博通 Wi-Fi 6", "specs": {"display": "6.1\"/6.7\" 60Hz OLED（三星 / LG / 京东方协同供应）", "ram": "6GB LPDDR5（美光 / SK 海力士 / 三星）", "nand": "128GB~512GB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "3349 / 4383 mAh（德赛 / 欣旺达 / 新普）", "camera": "48MP 主摄 + 12MP 超广角（Sony 传感器 + LG Innotek / 高伟 / 富士康）", "connectivity": "Qualcomm Snapdragon X70 5G + Broadcom Wi-Fi 6"}, "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone15,2": {"family": "iPhone 14 Pro / 14 Pro Max", "aliases": ["iPhone15,3"], "release_year": 2022, "headline": "A16 Bionic · 6GB LPDDR5 · 6.1\"/6.7\" 120Hz LTPO OLED · 高通 X65 · 博通 Wi-Fi 6", "specs": {"display": "6.1\"/6.7\" ProMotion 120Hz LTPO OLED（三星显示 / LG Display 供应）", "ram": "6GB LPDDR5（三星 / SK 海力士 / 美光）", "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "3200 / 4323 mAh（德赛 / 欣旺达 / 新普）", "camera": "48MP 主摄 + 12MP 超广角 + 12MP 3x 长焦（Sony 传感器 + LG Innotek / 高伟 / 富士康）", "connectivity": "Qualcomm Snapdragon X65 5G + Broadcom Wi-Fi 6"}, "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone14,7": {"family": "iPhone 14 / 14 Plus", "aliases": ["iPhone14,8"], "release_year": 2022, "headline": "A15 Bionic (满血 5 核 GPU) · 6GB LPDDR4X · 高通 X65 · 博通 Wi-Fi 6", "specs": {"display": "6.1\"/6.7\" 60Hz OLED（三星 / LG / 京东方协同供应）", "ram": "6GB LPDDR4X（SK 海力士 / 美光 / 三星）", "nand": "128GB~512GB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "3279 / 4325 mAh（德赛 / 欣旺达 / 新普）", "camera": "12MP 双摄系统（Sony 传感器 + LG Innotek / 高伟 / 富士康）", "connectivity": "Qualcomm Snapdragon X65 5G + Broadcom Wi-Fi 6"}, "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}, "iPhone14,2": {"family": "iPhone 13 系列 (A15)", "aliases": ["iPhone14,3", "iPhone14,4", "iPhone14,5"], "release_year": 2021, "headline": "A15 Bionic · 4GB/6GB LPDDR4X · 高通 X60 · 博通 Wi-Fi 6", "specs": {"display": "13 Pro 系列为三星/LG 120Hz LTPO；13/13 mini 为三星/LG/京东方 60Hz OLED", "ram": "4GB (13/13 mini) / 6GB (13 Pro/Pro Max) LPDDR4X（SK 海力士 / 美光 / 三星）", "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）", "battery": "2406~4352 mAh（德赛 / 欣旺达 / 新普）", "camera": "12MP 影像系统（Sony 传感器 + LG Innotek / 高伟 / 夏普）", "connectivity": "Qualcomm Snapdragon X60 5G + Broadcom Wi-Fi 6"}, "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]}}}}, "battery": {"current": {"serial": "F5D00000000000DEMO", "cycle_count": 152, "design_capacity_mah": 3945, "nominal_capacity_mah": 3772, "raw_max_capacity_mah": 3825, "qmax_mah": 3930, "ios_reported_health_pct": 96, "real_nominal_health_pct": 95.61, "real_raw_health_pct": 96.96, "weighted_ra_mohm": 90, "voltage_mv": 4280, "current_soc_pct": 88, "lifetime_max_temp_c": 43.2, "total_operating_hours": 4120}, "factory": {"first_use_date": "2026-06-28", "yww": "622", "design_capacity": 3945}, "swell": {"longevity_predict": 2.91}, "degradation": {"span_start": "2026-06-28", "span_end": "2026-12-24", "days_recorded": 180, "cycles_gained": 152, "avg_cycles_per_day": 0.85, "projected_cycles_per_year": 310, "loss_pct_per_100_cycles": 2.85, "est_remaining_cycles_to_80pct": 548, "est_total_cycles_at_80pct": 700, "ra_start_mohm": 78, "ra_latest_mohm": 90, "ra_delta_mohm": 12}, "daily_history": [{"date": "2026-06-28", "cycle_count": 0, "max_capacity_pct": 100, "nominal_capacity": 4030, "qmax0": 4190, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-06-29", "cycle_count": 0, "max_capacity_pct": 100, "nominal_capacity": 4029, "qmax0": 4189, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-06-30", "cycle_count": 1, "max_capacity_pct": 100, "nominal_capacity": 4029, "qmax0": 4189, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-07-01", "cycle_count": 2, "max_capacity_pct": 100, "nominal_capacity": 4028, "qmax0": 4188, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-07-02", "cycle_count": 3, "max_capacity_pct": 100, "nominal_capacity": 4028, "qmax0": 4188, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-07-03", "cycle_count": 4, "max_capacity_pct": 100, "nominal_capacity": 4028, "qmax0": 4188, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-07-04", "cycle_count": 5, "max_capacity_pct": 100, "nominal_capacity": 4027, "qmax0": 4187, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-05", "cycle_count": 5, "max_capacity_pct": 100, "nominal_capacity": 4026, "qmax0": 4186, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-06", "cycle_count": 6, "max_capacity_pct": 100, "nominal_capacity": 4026, "qmax0": 4186, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-07", "cycle_count": 7, "max_capacity_pct": 100, "nominal_capacity": 4025, "qmax0": 4185, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-08", "cycle_count": 8, "max_capacity_pct": 100, "nominal_capacity": 4024, "qmax0": 4184, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-09", "cycle_count": 9, "max_capacity_pct": 100, "nominal_capacity": 4024, "qmax0": 4184, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-10", "cycle_count": 10, "max_capacity_pct": 100, "nominal_capacity": 4023, "qmax0": 4183, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-11", "cycle_count": 11, "max_capacity_pct": 100, "nominal_capacity": 4022, "qmax0": 4182, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-07-12", "cycle_count": 11, "max_capacity_pct": 100, "nominal_capacity": 4021, "qmax0": 4181, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-13", "cycle_count": 12, "max_capacity_pct": 100, "nominal_capacity": 4019, "qmax0": 4179, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-14", "cycle_count": 13, "max_capacity_pct": 100, "nominal_capacity": 4018, "qmax0": 4178, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-15", "cycle_count": 14, "max_capacity_pct": 100, "nominal_capacity": 4017, "qmax0": 4177, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-16", "cycle_count": 15, "max_capacity_pct": 100, "nominal_capacity": 4015, "qmax0": 4175, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-17", "cycle_count": 16, "max_capacity_pct": 100, "nominal_capacity": 4014, "qmax0": 4174, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-18", "cycle_count": 17, "max_capacity_pct": 100, "nominal_capacity": 4012, "qmax0": 4172, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-19", "cycle_count": 17, "max_capacity_pct": 100, "nominal_capacity": 4010, "qmax0": 4170, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-20", "cycle_count": 18, "max_capacity_pct": 100, "nominal_capacity": 4009, "qmax0": 4169, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-21", "cycle_count": 19, "max_capacity_pct": 100, "nominal_capacity": 4007, "qmax0": 4167, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-22", "cycle_count": 20, "max_capacity_pct": 100, "nominal_capacity": 4005, "qmax0": 4165, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-23", "cycle_count": 21, "max_capacity_pct": 100, "nominal_capacity": 4002, "qmax0": 4162, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-24", "cycle_count": 22, "max_capacity_pct": 100, "nominal_capacity": 4000, "qmax0": 4160, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-25", "cycle_count": 22, "max_capacity_pct": 100, "nominal_capacity": 3998, "qmax0": 4158, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-26", "cycle_count": 23, "max_capacity_pct": 100, "nominal_capacity": 3996, "qmax0": 4156, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-27", "cycle_count": 24, "max_capacity_pct": 100, "nominal_capacity": 3993, "qmax0": 4153, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-28", "cycle_count": 25, "max_capacity_pct": 100, "nominal_capacity": 3991, "qmax0": 4151, "weighted_ra": 77, "charging_voltage": 4440}, {"date": "2026-07-29", "cycle_count": 26, "max_capacity_pct": 100, "nominal_capacity": 3988, "qmax0": 4148, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-30", "cycle_count": 27, "max_capacity_pct": 100, "nominal_capacity": 3986, "qmax0": 4146, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-07-31", "cycle_count": 28, "max_capacity_pct": 100, "nominal_capacity": 3983, "qmax0": 4143, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-08-01", "cycle_count": 28, "max_capacity_pct": 100, "nominal_capacity": 3981, "qmax0": 4141, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-08-02", "cycle_count": 29, "max_capacity_pct": 100, "nominal_capacity": 3978, "qmax0": 4138, "weighted_ra": 78, "charging_voltage": 4440}, {"date": "2026-08-03", "cycle_count": 30, "max_capacity_pct": 100, "nominal_capacity": 3976, "qmax0": 4136, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-08-04", "cycle_count": 31, "max_capacity_pct": 100, "nominal_capacity": 3973, "qmax0": 4133, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-08-05", "cycle_count": 32, "max_capacity_pct": 100, "nominal_capacity": 3971, "qmax0": 4131, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-08-06", "cycle_count": 33, "max_capacity_pct": 100, "nominal_capacity": 3968, "qmax0": 4128, "weighted_ra": 79, "charging_voltage": 4440}, {"date": "2026-08-07", "cycle_count": 34, "max_capacity_pct": 100, "nominal_capacity": 3966, "qmax0": 4126, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-08-08", "cycle_count": 34, "max_capacity_pct": 100, "nominal_capacity": 3963, "qmax0": 4123, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-08-09", "cycle_count": 35, "max_capacity_pct": 100, "nominal_capacity": 3961, "qmax0": 4121, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-08-10", "cycle_count": 36, "max_capacity_pct": 100, "nominal_capacity": 3959, "qmax0": 4119, "weighted_ra": 80, "charging_voltage": 4440}, {"date": "2026-08-11", "cycle_count": 37, "max_capacity_pct": 100, "nominal_capacity": 3957, "qmax0": 4117, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-08-12", "cycle_count": 38, "max_capacity_pct": 100, "nominal_capacity": 3954, "qmax0": 4114, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-08-13", "cycle_count": 39, "max_capacity_pct": 100, "nominal_capacity": 3952, "qmax0": 4112, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-08-14", "cycle_count": 39, "max_capacity_pct": 100, "nominal_capacity": 3950, "qmax0": 4110, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-08-15", "cycle_count": 40, "max_capacity_pct": 100, "nominal_capacity": 3949, "qmax0": 4109, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-08-16", "cycle_count": 41, "max_capacity_pct": 100, "nominal_capacity": 3947, "qmax0": 4107, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-08-17", "cycle_count": 42, "max_capacity_pct": 100, "nominal_capacity": 3945, "qmax0": 4105, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-08-18", "cycle_count": 43, "max_capacity_pct": 100, "nominal_capacity": 3944, "qmax0": 4104, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-08-19", "cycle_count": 44, "max_capacity_pct": 100, "nominal_capacity": 3942, "qmax0": 4102, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-20", "cycle_count": 45, "max_capacity_pct": 100, "nominal_capacity": 3941, "qmax0": 4101, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-21", "cycle_count": 45, "max_capacity_pct": 100, "nominal_capacity": 3939, "qmax0": 4099, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-22", "cycle_count": 46, "max_capacity_pct": 100, "nominal_capacity": 3938, "qmax0": 4098, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-23", "cycle_count": 47, "max_capacity_pct": 100, "nominal_capacity": 3937, "qmax0": 4097, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-24", "cycle_count": 48, "max_capacity_pct": 100, "nominal_capacity": 3936, "qmax0": 4096, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-25", "cycle_count": 49, "max_capacity_pct": 100, "nominal_capacity": 3935, "qmax0": 4095, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-26", "cycle_count": 50, "max_capacity_pct": 100, "nominal_capacity": 3934, "qmax0": 4094, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-27", "cycle_count": 51, "max_capacity_pct": 100, "nominal_capacity": 3934, "qmax0": 4094, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-28", "cycle_count": 51, "max_capacity_pct": 100, "nominal_capacity": 3933, "qmax0": 4093, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-29", "cycle_count": 52, "max_capacity_pct": 100, "nominal_capacity": 3932, "qmax0": 4092, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-30", "cycle_count": 53, "max_capacity_pct": 100, "nominal_capacity": 3932, "qmax0": 4092, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-08-31", "cycle_count": 54, "max_capacity_pct": 100, "nominal_capacity": 3931, "qmax0": 4091, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-09-01", "cycle_count": 55, "max_capacity_pct": 100, "nominal_capacity": 3931, "qmax0": 4091, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-09-02", "cycle_count": 56, "max_capacity_pct": 100, "nominal_capacity": 3930, "qmax0": 4090, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-09-03", "cycle_count": 56, "max_capacity_pct": 100, "nominal_capacity": 3930, "qmax0": 4090, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-09-04", "cycle_count": 57, "max_capacity_pct": 100, "nominal_capacity": 3930, "qmax0": 4090, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-09-05", "cycle_count": 58, "max_capacity_pct": 100, "nominal_capacity": 3929, "qmax0": 4089, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-06", "cycle_count": 59, "max_capacity_pct": 100, "nominal_capacity": 3929, "qmax0": 4089, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-07", "cycle_count": 60, "max_capacity_pct": 100, "nominal_capacity": 3929, "qmax0": 4089, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-08", "cycle_count": 61, "max_capacity_pct": 100, "nominal_capacity": 3928, "qmax0": 4088, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-09", "cycle_count": 62, "max_capacity_pct": 100, "nominal_capacity": 3928, "qmax0": 4088, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-10", "cycle_count": 62, "max_capacity_pct": 100, "nominal_capacity": 3927, "qmax0": 4087, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-11", "cycle_count": 63, "max_capacity_pct": 100, "nominal_capacity": 3927, "qmax0": 4087, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-12", "cycle_count": 64, "max_capacity_pct": 100, "nominal_capacity": 3926, "qmax0": 4086, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-13", "cycle_count": 65, "max_capacity_pct": 100, "nominal_capacity": 3926, "qmax0": 4086, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-14", "cycle_count": 66, "max_capacity_pct": 99, "nominal_capacity": 3925, "qmax0": 4085, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-15", "cycle_count": 67, "max_capacity_pct": 99, "nominal_capacity": 3924, "qmax0": 4084, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-16", "cycle_count": 68, "max_capacity_pct": 99, "nominal_capacity": 3924, "qmax0": 4084, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-17", "cycle_count": 68, "max_capacity_pct": 99, "nominal_capacity": 3923, "qmax0": 4083, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-18", "cycle_count": 69, "max_capacity_pct": 99, "nominal_capacity": 3922, "qmax0": 4082, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-19", "cycle_count": 70, "max_capacity_pct": 99, "nominal_capacity": 3921, "qmax0": 4081, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-20", "cycle_count": 71, "max_capacity_pct": 99, "nominal_capacity": 3919, "qmax0": 4079, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-21", "cycle_count": 72, "max_capacity_pct": 99, "nominal_capacity": 3918, "qmax0": 4078, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-22", "cycle_count": 73, "max_capacity_pct": 99, "nominal_capacity": 3917, "qmax0": 4077, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-23", "cycle_count": 73, "max_capacity_pct": 99, "nominal_capacity": 3915, "qmax0": 4075, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-24", "cycle_count": 74, "max_capacity_pct": 99, "nominal_capacity": 3914, "qmax0": 4074, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-25", "cycle_count": 75, "max_capacity_pct": 99, "nominal_capacity": 3912, "qmax0": 4072, "weighted_ra": 81, "charging_voltage": 4440}, {"date": "2026-09-26", "cycle_count": 76, "max_capacity_pct": 99, "nominal_capacity": 3910, "qmax0": 4070, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-27", "cycle_count": 77, "max_capacity_pct": 99, "nominal_capacity": 3909, "qmax0": 4069, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-28", "cycle_count": 78, "max_capacity_pct": 99, "nominal_capacity": 3907, "qmax0": 4067, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-29", "cycle_count": 79, "max_capacity_pct": 99, "nominal_capacity": 3905, "qmax0": 4065, "weighted_ra": 82, "charging_voltage": 4440}, {"date": "2026-09-30", "cycle_count": 79, "max_capacity_pct": 99, "nominal_capacity": 3902, "qmax0": 4062, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-10-01", "cycle_count": 80, "max_capacity_pct": 99, "nominal_capacity": 3900, "qmax0": 4060, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-10-02", "cycle_count": 81, "max_capacity_pct": 99, "nominal_capacity": 3898, "qmax0": 4058, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-10-03", "cycle_count": 82, "max_capacity_pct": 99, "nominal_capacity": 3896, "qmax0": 4056, "weighted_ra": 83, "charging_voltage": 4440}, {"date": "2026-10-04", "cycle_count": 83, "max_capacity_pct": 99, "nominal_capacity": 3893, "qmax0": 4053, "weighted_ra": 84, "charging_voltage": 4440}, {"date": "2026-10-05", "cycle_count": 84, "max_capacity_pct": 99, "nominal_capacity": 3891, "qmax0": 4051, "weighted_ra": 84, "charging_voltage": 4440}, {"date": "2026-10-06", "cycle_count": 85, "max_capacity_pct": 99, "nominal_capacity": 3888, "qmax0": 4048, "weighted_ra": 84, "charging_voltage": 4440}, {"date": "2026-10-07", "cycle_count": 85, "max_capacity_pct": 99, "nominal_capacity": 3886, "qmax0": 4046, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-10-08", "cycle_count": 86, "max_capacity_pct": 98, "nominal_capacity": 3883, "qmax0": 4043, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-10-09", "cycle_count": 87, "max_capacity_pct": 98, "nominal_capacity": 3881, "qmax0": 4041, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-10-10", "cycle_count": 88, "max_capacity_pct": 98, "nominal_capacity": 3878, "qmax0": 4038, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-10-11", "cycle_count": 89, "max_capacity_pct": 98, "nominal_capacity": 3876, "qmax0": 4036, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-10-12", "cycle_count": 90, "max_capacity_pct": 98, "nominal_capacity": 3873, "qmax0": 4033, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-10-13", "cycle_count": 90, "max_capacity_pct": 98, "nominal_capacity": 3871, "qmax0": 4031, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-10-14", "cycle_count": 91, "max_capacity_pct": 98, "nominal_capacity": 3868, "qmax0": 4028, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-10-15", "cycle_count": 92, "max_capacity_pct": 98, "nominal_capacity": 3866, "qmax0": 4026, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-10-16", "cycle_count": 93, "max_capacity_pct": 98, "nominal_capacity": 3863, "qmax0": 4023, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-17", "cycle_count": 94, "max_capacity_pct": 98, "nominal_capacity": 3861, "qmax0": 4021, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-18", "cycle_count": 95, "max_capacity_pct": 98, "nominal_capacity": 3859, "qmax0": 4019, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-19", "cycle_count": 96, "max_capacity_pct": 98, "nominal_capacity": 3857, "qmax0": 4017, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-20", "cycle_count": 96, "max_capacity_pct": 98, "nominal_capacity": 3855, "qmax0": 4015, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-21", "cycle_count": 97, "max_capacity_pct": 98, "nominal_capacity": 3852, "qmax0": 4012, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-22", "cycle_count": 98, "max_capacity_pct": 98, "nominal_capacity": 3850, "qmax0": 4010, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-23", "cycle_count": 99, "max_capacity_pct": 98, "nominal_capacity": 3849, "qmax0": 4009, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-24", "cycle_count": 100, "max_capacity_pct": 98, "nominal_capacity": 3847, "qmax0": 4007, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-25", "cycle_count": 101, "max_capacity_pct": 97, "nominal_capacity": 3845, "qmax0": 4005, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-26", "cycle_count": 102, "max_capacity_pct": 97, "nominal_capacity": 3844, "qmax0": 4004, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-27", "cycle_count": 102, "max_capacity_pct": 97, "nominal_capacity": 3842, "qmax0": 4002, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-28", "cycle_count": 103, "max_capacity_pct": 97, "nominal_capacity": 3841, "qmax0": 4001, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-10-29", "cycle_count": 104, "max_capacity_pct": 97, "nominal_capacity": 3839, "qmax0": 3999, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-10-30", "cycle_count": 105, "max_capacity_pct": 97, "nominal_capacity": 3838, "qmax0": 3998, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-10-31", "cycle_count": 106, "max_capacity_pct": 97, "nominal_capacity": 3837, "qmax0": 3997, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-01", "cycle_count": 107, "max_capacity_pct": 97, "nominal_capacity": 3836, "qmax0": 3996, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-02", "cycle_count": 107, "max_capacity_pct": 97, "nominal_capacity": 3835, "qmax0": 3995, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-03", "cycle_count": 108, "max_capacity_pct": 97, "nominal_capacity": 3834, "qmax0": 3994, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-04", "cycle_count": 109, "max_capacity_pct": 97, "nominal_capacity": 3834, "qmax0": 3994, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-05", "cycle_count": 110, "max_capacity_pct": 97, "nominal_capacity": 3833, "qmax0": 3993, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-06", "cycle_count": 111, "max_capacity_pct": 97, "nominal_capacity": 3832, "qmax0": 3992, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-07", "cycle_count": 112, "max_capacity_pct": 97, "nominal_capacity": 3832, "qmax0": 3992, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-08", "cycle_count": 113, "max_capacity_pct": 97, "nominal_capacity": 3831, "qmax0": 3991, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-09", "cycle_count": 113, "max_capacity_pct": 97, "nominal_capacity": 3831, "qmax0": 3991, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-10", "cycle_count": 114, "max_capacity_pct": 97, "nominal_capacity": 3830, "qmax0": 3990, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-11", "cycle_count": 115, "max_capacity_pct": 97, "nominal_capacity": 3830, "qmax0": 3990, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-12", "cycle_count": 116, "max_capacity_pct": 97, "nominal_capacity": 3830, "qmax0": 3990, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-13", "cycle_count": 117, "max_capacity_pct": 97, "nominal_capacity": 3829, "qmax0": 3989, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-14", "cycle_count": 118, "max_capacity_pct": 97, "nominal_capacity": 3829, "qmax0": 3989, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-15", "cycle_count": 119, "max_capacity_pct": 97, "nominal_capacity": 3828, "qmax0": 3988, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-16", "cycle_count": 119, "max_capacity_pct": 97, "nominal_capacity": 3828, "qmax0": 3988, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-17", "cycle_count": 120, "max_capacity_pct": 97, "nominal_capacity": 3828, "qmax0": 3988, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-18", "cycle_count": 121, "max_capacity_pct": 97, "nominal_capacity": 3827, "qmax0": 3987, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-19", "cycle_count": 122, "max_capacity_pct": 97, "nominal_capacity": 3827, "qmax0": 3987, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-20", "cycle_count": 123, "max_capacity_pct": 97, "nominal_capacity": 3826, "qmax0": 3986, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-21", "cycle_count": 124, "max_capacity_pct": 97, "nominal_capacity": 3826, "qmax0": 3986, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-22", "cycle_count": 124, "max_capacity_pct": 97, "nominal_capacity": 3825, "qmax0": 3985, "weighted_ra": 85, "charging_voltage": 4440}, {"date": "2026-11-23", "cycle_count": 125, "max_capacity_pct": 97, "nominal_capacity": 3824, "qmax0": 3984, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-24", "cycle_count": 126, "max_capacity_pct": 97, "nominal_capacity": 3823, "qmax0": 3983, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-25", "cycle_count": 127, "max_capacity_pct": 97, "nominal_capacity": 3823, "qmax0": 3983, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-26", "cycle_count": 128, "max_capacity_pct": 97, "nominal_capacity": 3822, "qmax0": 3982, "weighted_ra": 86, "charging_voltage": 4440}, {"date": "2026-11-27", "cycle_count": 129, "max_capacity_pct": 97, "nominal_capacity": 3820, "qmax0": 3980, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-11-28", "cycle_count": 130, "max_capacity_pct": 97, "nominal_capacity": 3819, "qmax0": 3979, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-11-29", "cycle_count": 130, "max_capacity_pct": 97, "nominal_capacity": 3818, "qmax0": 3978, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-11-30", "cycle_count": 131, "max_capacity_pct": 97, "nominal_capacity": 3817, "qmax0": 3977, "weighted_ra": 87, "charging_voltage": 4440}, {"date": "2026-12-01", "cycle_count": 132, "max_capacity_pct": 97, "nominal_capacity": 3815, "qmax0": 3975, "weighted_ra": 88, "charging_voltage": 4440}, {"date": "2026-12-02", "cycle_count": 133, "max_capacity_pct": 97, "nominal_capacity": 3814, "qmax0": 3974, "weighted_ra": 88, "charging_voltage": 4440}, {"date": "2026-12-03", "cycle_count": 134, "max_capacity_pct": 97, "nominal_capacity": 3812, "qmax0": 3972, "weighted_ra": 88, "charging_voltage": 4440}, {"date": "2026-12-04", "cycle_count": 135, "max_capacity_pct": 97, "nominal_capacity": 3810, "qmax0": 3970, "weighted_ra": 89, "charging_voltage": 4440}, {"date": "2026-12-05", "cycle_count": 136, "max_capacity_pct": 97, "nominal_capacity": 3809, "qmax0": 3969, "weighted_ra": 89, "charging_voltage": 4440}, {"date": "2026-12-06", "cycle_count": 136, "max_capacity_pct": 97, "nominal_capacity": 3807, "qmax0": 3967, "weighted_ra": 89, "charging_voltage": 4440}, {"date": "2026-12-07", "cycle_count": 137, "max_capacity_pct": 96, "nominal_capacity": 3805, "qmax0": 3965, "weighted_ra": 89, "charging_voltage": 4440}, {"date": "2026-12-08", "cycle_count": 138, "max_capacity_pct": 96, "nominal_capacity": 3802, "qmax0": 3962, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-09", "cycle_count": 139, "max_capacity_pct": 96, "nominal_capacity": 3800, "qmax0": 3960, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-10", "cycle_count": 140, "max_capacity_pct": 96, "nominal_capacity": 3798, "qmax0": 3958, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-11", "cycle_count": 141, "max_capacity_pct": 96, "nominal_capacity": 3796, "qmax0": 3956, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-12", "cycle_count": 141, "max_capacity_pct": 96, "nominal_capacity": 3793, "qmax0": 3953, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-13", "cycle_count": 142, "max_capacity_pct": 96, "nominal_capacity": 3791, "qmax0": 3951, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-14", "cycle_count": 143, "max_capacity_pct": 96, "nominal_capacity": 3789, "qmax0": 3949, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-15", "cycle_count": 144, "max_capacity_pct": 96, "nominal_capacity": 3786, "qmax0": 3946, "weighted_ra": 91, "charging_voltage": 4440}, {"date": "2026-12-16", "cycle_count": 145, "max_capacity_pct": 96, "nominal_capacity": 3783, "qmax0": 3943, "weighted_ra": 91, "charging_voltage": 4440}, {"date": "2026-12-17", "cycle_count": 146, "max_capacity_pct": 96, "nominal_capacity": 3781, "qmax0": 3941, "weighted_ra": 91, "charging_voltage": 4440}, {"date": "2026-12-18", "cycle_count": 147, "max_capacity_pct": 96, "nominal_capacity": 3778, "qmax0": 3938, "weighted_ra": 91, "charging_voltage": 4440}, {"date": "2026-12-19", "cycle_count": 147, "max_capacity_pct": 96, "nominal_capacity": 3776, "qmax0": 3936, "weighted_ra": 91, "charging_voltage": 4440}, {"date": "2026-12-20", "cycle_count": 148, "max_capacity_pct": 96, "nominal_capacity": 3773, "qmax0": 3933, "weighted_ra": 91, "charging_voltage": 4440}, {"date": "2026-12-21", "cycle_count": 149, "max_capacity_pct": 96, "nominal_capacity": 3771, "qmax0": 3931, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-22", "cycle_count": 150, "max_capacity_pct": 96, "nominal_capacity": 3768, "qmax0": 3928, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-23", "cycle_count": 151, "max_capacity_pct": 95, "nominal_capacity": 3766, "qmax0": 3926, "weighted_ra": 90, "charging_voltage": 4440}, {"date": "2026-12-24", "cycle_count": 152, "max_capacity_pct": 95, "nominal_capacity": 3764, "qmax0": 3924, "weighted_ra": 90, "charging_voltage": 4440}], "recent_telemetry": {"temp_min_c": 21.4, "temp_avg_c": 27.8, "temp_max_c": 38.6, "samples_over_40c": 0, "samples_over_45c": 0, "recent_series": [{"t": "2026-12-24T12:00:00", "level": 96, "temp_c": 25.5, "charging": 0}, {"t": "2026-12-24T12:30:00", "level": 92, "temp_c": 26.4, "charging": 0}, {"t": "2026-12-24T13:00:00", "level": 89, "temp_c": 27.3, "charging": 0}, {"t": "2026-12-24T13:30:00", "level": 86, "temp_c": 28.1, "charging": 0}, {"t": "2026-12-24T14:00:00", "level": 83, "temp_c": 28.9, "charging": 0}, {"t": "2026-12-24T14:30:00", "level": 80, "temp_c": 29.6, "charging": 0}, {"t": "2026-12-24T15:00:00", "level": 77, "temp_c": 30.1, "charging": 0}, {"t": "2026-12-24T15:30:00", "level": 74, "temp_c": 30.6, "charging": 0}, {"t": "2026-12-24T16:00:00", "level": 71, "temp_c": 30.8, "charging": 0}, {"t": "2026-12-24T16:30:00", "level": 68, "temp_c": 31.0, "charging": 0}, {"t": "2026-12-24T17:00:00", "level": 65, "temp_c": 31.0, "charging": 0}, {"t": "2026-12-24T17:30:00", "level": 61, "temp_c": 30.8, "charging": 0}, {"t": "2026-12-24T18:00:00", "level": 58, "temp_c": 30.5, "charging": 0}, {"t": "2026-12-24T18:30:00", "level": 55, "temp_c": 30.1, "charging": 0}, {"t": "2026-12-24T19:00:00", "level": 52, "temp_c": 29.5, "charging": 0}, {"t": "2026-12-24T19:30:00", "level": 49, "temp_c": 28.8, "charging": 0}, {"t": "2026-12-24T20:00:00", "level": 46, "temp_c": 28.0, "charging": 0}, {"t": "2026-12-24T20:30:00", "level": 43, "temp_c": 27.2, "charging": 0}, {"t": "2026-12-24T21:00:00", "level": 40, "temp_c": 26.3, "charging": 0}, {"t": "2026-12-24T21:30:00", "level": 37, "temp_c": 25.6, "charging": 0}, {"t": "2026-12-24T22:00:00", "level": 34, "temp_c": 26.5, "charging": 0}, {"t": "2026-12-24T22:30:00", "level": 30, "temp_c": 27.4, "charging": 0}, {"t": "2026-12-24T23:00:00", "level": 27, "temp_c": 28.3, "charging": 0}, {"t": "2026-12-24T23:30:00", "level": 24, "temp_c": 29.0, "charging": 0}, {"t": "2026-12-25T00:00:00", "level": 96, "temp_c": 29.7, "charging": 0}, {"t": "2026-12-25T00:30:00", "level": 92, "temp_c": 30.2, "charging": 0}, {"t": "2026-12-25T01:00:00", "level": 89, "temp_c": 30.6, "charging": 0}, {"t": "2026-12-25T01:30:00", "level": 86, "temp_c": 30.9, "charging": 0}, {"t": "2026-12-25T02:00:00", "level": 83, "temp_c": 31.0, "charging": 0}, {"t": "2026-12-25T02:30:00", "level": 80, "temp_c": 31.0, "charging": 0}, {"t": "2026-12-25T03:00:00", "level": 77, "temp_c": 30.8, "charging": 0}, {"t": "2026-12-25T03:30:00", "level": 74, "temp_c": 30.4, "charging": 0}, {"t": "2026-12-25T04:00:00", "level": 71, "temp_c": 30.0, "charging": 0}, {"t": "2026-12-25T04:30:00", "level": 68, "temp_c": 29.4, "charging": 0}, {"t": "2026-12-25T05:00:00", "level": 65, "temp_c": 28.7, "charging": 0}, {"t": "2026-12-25T05:30:00", "level": 61, "temp_c": 27.9, "charging": 0}, {"t": "2026-12-25T06:00:00", "level": 86, "temp_c": 33.0, "charging": 1}, {"t": "2026-12-25T06:30:00", "level": 83, "temp_c": 32.1, "charging": 1}, {"t": "2026-12-25T07:00:00", "level": 80, "temp_c": 25.8, "charging": 1}, {"t": "2026-12-25T07:30:00", "level": 77, "temp_c": 26.7, "charging": 1}, {"t": "2026-12-25T08:00:00", "level": 74, "temp_c": 27.6, "charging": 1}, {"t": "2026-12-25T08:30:00", "level": 71, "temp_c": 28.4, "charging": 1}, {"t": "2026-12-25T09:00:00", "level": 68, "temp_c": 29.1, "charging": 1}, {"t": "2026-12-25T09:30:00", "level": 65, "temp_c": 29.8, "charging": 1}, {"t": "2026-12-25T10:00:00", "level": 62, "temp_c": 30.3, "charging": 1}, {"t": "2026-12-25T10:30:00", "level": 58, "temp_c": 30.7, "charging": 1}, {"t": "2026-12-25T11:00:00", "level": 55, "temp_c": 30.9, "charging": 1}, {"t": "2026-12-25T11:30:00", "level": 52, "temp_c": 31.0, "charging": 1}], "smart_charging": {"charge_limit_soc": 85, "recommended_limit": 85, "is_limited": 1}}, "adapters": [{"watts": 35, "is_wireless": false, "manufacturer": "USB-C PD 充电器", "model": "35W Dual", "count": 14, "last_seen": "2026-12-25T08:30:00"}, {"watts": 15, "is_wireless": true, "manufacturer": "MagSafe 无线充电器", "model": "Qi2 15W", "count": 9, "last_seen": "2026-12-24T23:15:00"}]}, "power_apps": {"screen_on_24h_min": 218.5, "screen_off_24h_min": 142.0, "last_charge": {"level_pct": 85, "timestamp": "2026-12-25T08:30:00+08:00"}, "apps_10d": [{"name": "Safari", "bundle_id": "com.apple.mobilesafari", "energy_pct_ios": 26, "energy_share_pct": 25.8, "fg_min": 612.0, "bg_min": 12.0, "top_subsystem": "DisplayDynamic"}, {"name": "Photos", "bundle_id": "com.apple.mobileslideshow", "energy_pct_ios": 18, "energy_share_pct": 17.9, "fg_min": 210.5, "bg_min": 145.0, "top_subsystem": "CPU"}, {"name": "YouTube", "bundle_id": "com.google.ios.youtube", "energy_pct_ios": 16, "energy_share_pct": 16.2, "fg_min": 385.0, "bg_min": 4.2, "top_subsystem": "DisplayDynamic"}, {"name": "Music", "bundle_id": "com.apple.Music", "energy_pct_ios": 11, "energy_share_pct": 10.8, "fg_min": 84.0, "bg_min": 420.0, "top_subsystem": "AudioCodec"}, {"name": "Maps", "bundle_id": "com.apple.Maps", "energy_pct_ios": 9, "energy_share_pct": 9.1, "fg_min": 115.0, "bg_min": 36.0, "top_subsystem": "GPS"}, {"name": "Camera", "bundle_id": "com.apple.camera", "energy_pct_ios": 8, "energy_share_pct": 8.4, "fg_min": 68.0, "bg_min": 2.0, "top_subsystem": "Camera"}, {"name": "Mail", "bundle_id": "com.apple.mobilemail", "energy_pct_ios": 6, "energy_share_pct": 6.0, "fg_min": 92.0, "bg_min": 48.0, "top_subsystem": "WiFi-Data"}, {"name": "Notes", "bundle_id": "com.apple.mobilenotes", "energy_pct_ios": 6, "energy_share_pct": 5.8, "fg_min": 124.0, "bg_min": 18.0, "top_subsystem": "CPU"}], "apps_24h": [{"name": "Safari", "bundle_id": "com.apple.mobilesafari", "energy_pct_ios": 31, "energy_share_pct": 30.5, "fg_min": 74.0, "bg_min": 2.0, "top_subsystem": "DisplayDynamic"}, {"name": "YouTube", "bundle_id": "com.google.ios.youtube", "energy_pct_ios": 24, "energy_share_pct": 24.2, "fg_min": 56.0, "bg_min": 0.5, "top_subsystem": "DisplayDynamic"}, {"name": "Camera", "bundle_id": "com.apple.camera", "energy_pct_ios": 19, "energy_share_pct": 18.8, "fg_min": 22.0, "bg_min": 0.4, "top_subsystem": "Camera"}, {"name": "Music", "bundle_id": "com.apple.Music", "energy_pct_ios": 14, "energy_share_pct": 14.1, "fg_min": 15.0, "bg_min": 68.0, "top_subsystem": "AudioCodec"}, {"name": "Notes", "bundle_id": "com.apple.mobilenotes", "energy_pct_ios": 12, "energy_share_pct": 12.4, "fg_min": 34.0, "bg_min": 3.0, "top_subsystem": "CPU"}], "subsystem_totals": {"DisplayDynamic": 14200.0, "CPU": 11850.0, "BB": 6420.0, "WiFi-Data": 4380.0, "GPU": 3910.0, "DRAM": 3420.0, "Camera": 2860.0, "AudioCodec": 1950.0}, "top_network_processes": [{"process": "com.google.ios.youtube", "wifi_mb": 1420.5, "cell_mb": 210.4, "total_mb": 1630.9}, {"process": "com.apple.mobilesafari", "wifi_mb": 680.2, "cell_mb": 195.8, "total_mb": 876.0}, {"process": "com.apple.mobileslideshow", "wifi_mb": 540.0, "cell_mb": 12.3, "total_mb": 552.3}, {"process": "com.apple.Music", "wifi_mb": 310.4, "cell_mb": 145.6, "total_mb": 456.0}]}, "thermal": {"thermal_model": {"samples": 640, "start": "2026-12-18T08:00:00+08:00", "end": "2026-12-25T11:55:00+08:00", "temp_min_c": 20.5, "temp_avg_c": 29.2, "temp_max_c": 37.8, "sys_power_avg_w": 8.42, "sys_power_max_w": 28.6, "batt_power_max_w": 21.4, "pkg_power_avg_w": 0.48, "pkg_power_max_w": 5.2}, "thermal_series": [{"t": "2026-12-24T12:00:00", "temp_c": 26.0, "sys_w": 4.5, "pkg_w": 0.94}, {"t": "2026-12-24T12:35:00", "temp_c": 27.8, "sys_w": 5.21, "pkg_w": 1.03}, {"t": "2026-12-24T13:10:00", "temp_c": 29.5, "sys_w": 7.23, "pkg_w": 1.27}, {"t": "2026-12-24T13:45:00", "temp_c": 31.1, "sys_w": 10.24, "pkg_w": 1.63}, {"t": "2026-12-24T14:20:00", "temp_c": 32.5, "sys_w": 13.76, "pkg_w": 2.05}, {"t": "2026-12-24T14:55:00", "temp_c": 33.6, "sys_w": 17.25, "pkg_w": 2.47}, {"t": "2026-12-24T15:30:00", "temp_c": 34.4, "sys_w": 20.14, "pkg_w": 2.82}, {"t": "2026-12-24T16:05:00", "temp_c": 34.9, "sys_w": 21.98, "pkg_w": 3.04}, {"t": "2026-12-24T16:40:00", "temp_c": 35.0, "sys_w": 22.48, "pkg_w": 3.1}, {"t": "2026-12-24T17:15:00", "temp_c": 34.8, "sys_w": 21.57, "pkg_w": 2.99}, {"t": "2026-12-24T17:50:00", "temp_c": 34.2, "sys_w": 19.38, "pkg_w": 2.73}, {"t": "2026-12-24T18:25:00", "temp_c": 33.3, "sys_w": 16.27, "pkg_w": 2.35}, {"t": "2026-12-24T19:00:00", "temp_c": 32.1, "sys_w": 12.71, "pkg_w": 1.93}, {"t": "2026-12-24T19:35:00", "temp_c": 30.6, "sys_w": 9.28, "pkg_w": 1.51}, {"t": "2026-12-24T20:10:00", "temp_c": 29.0, "sys_w": 6.52, "pkg_w": 1.18}, {"t": "2026-12-24T20:45:00", "temp_c": 27.3, "sys_w": 4.86, "pkg_w": 0.98}, {"t": "2026-12-24T21:20:00", "temp_c": 26.5, "sys_w": 4.56, "pkg_w": 0.95}, {"t": "2026-12-24T21:55:00", "temp_c": 28.3, "sys_w": 5.68, "pkg_w": 1.08}, {"t": "2026-12-24T22:30:00", "temp_c": 30.0, "sys_w": 8.02, "pkg_w": 1.36}, {"t": "2026-12-24T23:05:00", "temp_c": 31.5, "sys_w": 11.24, "pkg_w": 1.75}, {"t": "2026-12-24T23:40:00", "temp_c": 32.8, "sys_w": 14.81, "pkg_w": 2.18}, {"t": "2026-12-25T00:15:00", "temp_c": 33.8, "sys_w": 18.17, "pkg_w": 2.58}, {"t": "2026-12-25T00:50:00", "temp_c": 34.6, "sys_w": 20.8, "pkg_w": 2.9}, {"t": "2026-12-25T01:25:00", "temp_c": 34.9, "sys_w": 22.27, "pkg_w": 3.07}, {"t": "2026-12-25T02:00:00", "temp_c": 35.0, "sys_w": 22.36, "pkg_w": 3.08}, {"t": "2026-12-25T02:35:00", "temp_c": 34.6, "sys_w": 21.05, "pkg_w": 2.93}, {"t": "2026-12-25T03:10:00", "temp_c": 34.0, "sys_w": 18.55, "pkg_w": 2.63}, {"t": "2026-12-25T03:45:00", "temp_c": 33.0, "sys_w": 15.25, "pkg_w": 2.23}, {"t": "2026-12-25T04:20:00", "temp_c": 31.7, "sys_w": 11.67, "pkg_w": 1.8}, {"t": "2026-12-25T04:55:00", "temp_c": 30.2, "sys_w": 8.39, "pkg_w": 1.41}, {"t": "2026-12-25T05:30:00", "temp_c": 28.5, "sys_w": 5.91, "pkg_w": 1.11}, {"t": "2026-12-25T06:05:00", "temp_c": 26.7, "sys_w": 4.62, "pkg_w": 0.95}, {"t": "2026-12-25T06:40:00", "temp_c": 27.0, "sys_w": 4.74, "pkg_w": 0.97}, {"t": "2026-12-25T07:15:00", "temp_c": 28.8, "sys_w": 6.25, "pkg_w": 1.15}, {"t": "2026-12-25T07:50:00", "temp_c": 30.4, "sys_w": 8.89, "pkg_w": 1.47}, {"t": "2026-12-25T08:25:00", "temp_c": 31.9, "sys_w": 12.27, "pkg_w": 1.87}, {"t": "2026-12-25T09:00:00", "temp_c": 33.1, "sys_w": 15.84, "pkg_w": 2.3}, {"t": "2026-12-25T09:35:00", "temp_c": 34.1, "sys_w": 19.04, "pkg_w": 2.68}, {"t": "2026-12-25T10:10:00", "temp_c": 34.7, "sys_w": 21.36, "pkg_w": 2.96}, {"t": "2026-12-25T10:45:00", "temp_c": 35.0, "sys_w": 22.45, "pkg_w": 3.09}], "hot_in_pocket_events": 12}, "storage": {"summary": {"container_total_gb": 255.0, "container_avail_gb": 78.4, "container_used_gb": 176.6, "container_used_pct": 69.3, "root_os_gb": 9.2, "preboot_gb": 7.1, "var_system_data_gb": 54.3, "mobile_user_data_gb": 106.0}, "nand_health": {"grown_bad_blocks": 0, "factory_bad_blocks": 42, "max_band_cycles": 1480, "max_eol_percent": 2}, "cache_delete_total_events": 18, "cache_delete_total_purged_gb": 24.6}, "stability": {"memory_vm_stat": {"free_mb": 420.5, "active_mb": 3420.0, "inactive_mb": 3110.0, "wired_mb": 1980.0, "compressed_mb": 1240.0}, "jetsam_snapshot": {"process_count": 412, "total_footprint_mb": 7210.4, "top_memory_processes": [{"name": "MobileSafari", "footprint_mb": 642.0, "peak_mb": 890.5, "priority": "FG", "fds": 210}, {"name": "backboardd", "footprint_mb": 418.2, "peak_mb": 710.0, "priority": "RenderServer", "fds": 28}, {"name": "SpringBoard", "footprint_mb": 298.5, "peak_mb": 395.0, "priority": "Home", "fds": 76}, {"name": "Photos", "footprint_mb": 265.0, "peak_mb": 440.2, "priority": "Freezer", "fds": 134}, {"name": "kernel_task", "footprint_mb": 228.4, "peak_mb": 680.0, "priority": "-", "fds": 0}]}, "crashes": {"total_ips_files": 1, "historical_crash_types": {"App/Daemon Crash": 8, "JetsamEvent": 4}}, "process_exits": {"jetsam_kills": 842, "signal_crashes": 46, "runningboard_kills": 190, "top_jetsam_killed": [{"process": "com.apple.WebKit.WebContent", "count": 112}, {"process": "com.apple.photos.ImageConversionService", "count": 64}, {"process": "com.apple.Safari.SafeBrowsing", "count": 41}]}}, "network": {"wifi": {"band_hours": {"5GHz": 142.5, "6GHz": 28.4, "2.4GHz": 3.2}, "roam_total": 18, "roam_latency_avg_ms": 48.5, "roam_latency_max_ms": 142.0, "roam_late_count": 0, "roam_ping_pong_count": 1, "recovery_total": 3, "recovery_reasons": [{"reason": "DNSFailureRecovery-Reassoc-Only", "count": 3}]}, "interfaces": {"total_interfaces": 18, "active_utun_vpn_tunnels": 2}}}};
+
+const DATA = window.__REPORT_DATA__;
+const DEV = DATA.device || {};
+const SNAP = DATA.snapshot || {};
+const SEC = DATA.sections || {};
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function safeNum(v, fallback = 0) {
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+function fmt(v, suffix='') {
+  return (v === null || v === undefined || v === '') ? '-' : `${esc(v)}${esc(suffix)}`;
+}
+function scoreColor(sc) {
+  const n = safeNum(sc, 0);
+  return n >= 85 ? 'var(--good)' : n >= 70 ? 'var(--warn)' : 'var(--crit)';
+}
+const TIER_CLASS_ALLOWLIST = new Set(['S', 'Aplus', 'A', 'Aminus', 'Bplus', 'B', 'Unknown']);
+function tierClass(t) {
+  const norm = String(t || 'Unknown').replace(/\+/g, 'plus').replace(/-/g, 'minus');
+  return 'pill-' + (TIER_CLASS_ALLOWLIST.has(norm) ? norm : 'Unknown');
+}
+const SEV_CLASS_ALLOWLIST = new Set(['critical', 'warning', 'info', 'good']);
+function sevClass(s) {
+  const norm = String(s || 'info');
+  return SEV_CLASS_ALLOWLIST.has(norm) ? norm : 'info';
+}
+const PERC_COLOR_ALLOWLIST = new Set(['good', 'warning', 'info', 'critical']);
+function percClass(c) {
+  const raw = String(c || 'info');
+  const norm = raw === 'warn' ? 'warning' : raw;
+  return PERC_COLOR_ALLOWLIST.has(norm) ? norm : 'info';
+}
+
+let privacyMasked = false;
+function toggleTheme() {
+  const el = document.documentElement;
+  const next = el.dataset.theme === 'dark' ? 'light' : 'dark';
+  el.dataset.theme = next;
+  try { localStorage.setItem('sysdiag_lens_theme', next); } catch(e) {}
+}
+(function initPrefs(){
+  try {
+    const saved = localStorage.getItem('sysdiag_lens_theme');
+    if (saved) document.documentElement.dataset.theme = saved;
+    privacyMasked = localStorage.getItem('sysdiag_lens_privacy') === '1';
+  } catch(e) {}
+})();
+
+function maskStr(raw, keepPrefix = 2) {
+  const s = String(raw ?? '').trim();
+  if (!s || s === '-') return s || '-';
+  if (s.length <= keepPrefix) return '•'.repeat(s.length);
+  return s.slice(0, keepPrefix) + '•'.repeat(Math.min(10, Math.max(4, s.length - keepPrefix)));
+}
+
+function redactable(raw, keepPrefix = 2) {
+  const s = String(raw ?? '').trim();
+  if (!s || s === '-') return esc(s || '-');
+  const masked = maskStr(s, keepPrefix);
+  return `<span class="redactable" data-raw="${esc(s)}" data-masked="${esc(masked)}">${esc(privacyMasked ? masked : s)}</span>`;
+}
+
+function applyPrivacyState() {
+  document.querySelectorAll('.redactable').forEach(el => {
+    el.textContent = privacyMasked ? el.dataset.masked : el.dataset.raw;
+  });
+  const base = DEV.model_name || DEV.model_id || (DEV.platform || '').toUpperCase() || 'SysDiagLens 设备诊断';
+  const shownSn = DEV.serial ? (privacyMasked ? maskStr(DEV.serial, 2) : DEV.serial) : '';
+  const hdr = DEV.alias
+    ? `${DEV.alias} (${base}${shownSn ? ' · ' + shownSn : ''})`
+    : (shownSn ? `${base} (${shownSn})` : base);
+  document.getElementById('hdrTitle').textContent = hdr;
+  document.title = `SysDiagLens 诊断仪表盘 — ${hdr}`;
+  const btn = document.getElementById('privacyBtn');
+  if (btn) {
+    btn.classList.toggle('active', privacyMasked);
+    btn.textContent = privacyMasked ? '🔒 已开启序列号打码' : '🔓 序列号打码 (截图分享)';
+  }
+}
+
+function togglePrivacy() {
+  privacyMasked = !privacyMasked;
+  try { localStorage.setItem('sysdiag_lens_privacy', privacyMasked ? '1' : '0'); } catch(e) {}
+  applyPrivacyState();
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+applyPrivacyState();
+document.getElementById('hdrSub').textContent =
+  `${DEV.product_name || DEV.platform} ${DEV.os_version || ''} (${DEV.build_version || ''}) · 采集于 ${SNAP.captured_at || ''} · 综合评分 ${DATA.health_score}/100`;
+
+// ---------- Reusable Interactive SVG Line Chart ----------
+function renderLineChart(containerId, seriesList, opts = {}) {
+  const host = document.getElementById(containerId);
+  if (!host) return;
+  const isNum = v => v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v));
+  const validSeries = seriesList.filter(s => s.points && s.points.filter(p => isNum(p.y)).length >= 2);
+  if (!validSeries.length) {
+    host.innerHTML = '<div class="kpi-sub">暂无足够时序数据绘制图表。</div>';
+    return;
+  }
+  const W = 820, H = opts.height || 260, pad = {l: 52, r: 52, t: 18, b: 36};
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const primary = validSeries[0];
+  const n = primary.points.length;
+
+  function calcMinMax(pts, forceMin, forceMax) {
+    const ys = pts.filter(p => isNum(p.y)).map(p => Number(p.y));
+    let mn = forceMin !== undefined ? forceMin : Math.min(...ys);
+    let mx = forceMax !== undefined ? forceMax : Math.max(...ys);
+    if (mn === mx) { mn -= 1; mx += 1; }
+    const m = (mx - mn) * 0.08;
+    return [forceMin !== undefined ? mn : mn - m, forceMax !== undefined ? mx : mx + m];
+  }
+
+  const [y1Min, y1Max] = calcMinMax(primary.points, opts.y1Min, opts.y1Max);
+  const secondary = validSeries[1];
+  const [y2Min, y2Max] = secondary ? calcMinMax(secondary.points, opts.y2Min, opts.y2Max) : [0, 1];
+
+  const xOf = i => pad.l + (i / Math.max(1, n - 1)) * iw;
+  const y1Of = y => pad.t + ih - ((Number(y) - y1Min) / (y1Max - y1Min)) * ih;
+  const y2Of = y => pad.t + ih - ((Number(y) - y2Min) / (y2Max - y2Min)) * ih;
+
+  function buildPath(pts, yFn) {
+    let d = '', firstIdx = -1, lastIdx = -1;
+    pts.forEach((p, i) => {
+      if (!isNum(p.y)) return;
+      if (firstIdx < 0) firstIdx = i;
+      lastIdx = i;
+      d += (d ? ' L ' : 'M ') + xOf(i).toFixed(1) + ' ' + yFn(p.y).toFixed(1);
+    });
+    return { d, firstIdx, lastIdx };
+  }
+
+  const { d: p1, firstIdx, lastIdx } = buildPath(primary.points, y1Of);
+  const area1 = p1 + ` L ${xOf(lastIdx).toFixed(1)} ${(pad.t+ih).toFixed(1)} L ${xOf(firstIdx).toFixed(1)} ${(pad.t+ih).toFixed(1)} Z`;
+  const p2 = secondary ? buildPath(secondary.points, y2Of).d : '';
+
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const yy = pad.t + (ih / 4) * i;
+    const val1 = (y1Max - (y1Max - y1Min) * (i / 4)).toFixed(opts.y1Dec ?? 0);
+    grid += `<line x1="${pad.l}" y1="${yy}" x2="${W-pad.r}" y2="${yy}" stroke="var(--border)" stroke-dasharray="3,3"/>`;
+    grid += `<text x="${pad.l-8}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--muted)">${val1}</text>`;
+    if (secondary) {
+      const val2 = (y2Max - (y2Max - y2Min) * (i / 4)).toFixed(opts.y2Dec ?? 0);
+      grid += `<text x="${W-pad.r+8}" y="${yy+4}" text-anchor="start" font-size="11" fill="${secondary.color}">${val2}</text>`;
+    }
+  }
+  const xTicks = [0, Math.floor(n/3), Math.floor(2*n/3), n-1];
+  xTicks.forEach(idx => {
+    const lbl = primary.points[idx]?.x || '';
+    grid += `<text x="${xOf(idx)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(lbl)}</text>`;
+  });
+
+  const gradId = 'g_' + containerId;
+  host.innerHTML = `
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted);">
+      <span><span class="dot" style="background:${primary.color}"></span>${esc(primary.label)}</span>
+      ${secondary ? `<span><span class="dot" style="background:${secondary.color}"></span>${esc(secondary.label)}</span>` : ''}
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible;">
+      <defs>
+        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${primary.color}" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="${primary.color}" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      ${grid}
+      <path d="${area1}" fill="url(#${gradId})"/>
+      <path d="${p1}" fill="none" stroke="${primary.color}" stroke-width="2.2"/>
+      ${secondary ? `<path d="${p2}" fill="none" stroke="${secondary.color}" stroke-width="2" stroke-dasharray="4,2"/>` : ''}
+      <line id="${containerId}_cursor" x1="0" y1="${pad.t}" x2="0" y2="${pad.t+ih}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2,2" style="display:none"/>
+      <circle id="${containerId}_dot1" r="4.5" fill="${primary.color}" stroke="#fff" stroke-width="1.5" style="display:none"/>
+      ${secondary ? `<circle id="${containerId}_dot2" r="4.5" fill="${secondary.color}" stroke="#fff" stroke-width="1.5" style="display:none"/>` : ''}
+      <rect id="${containerId}_hit" x="${pad.l}" y="${pad.t}" width="${iw}" height="${ih}" fill="transparent" style="cursor:crosshair"/>
+    </svg>
+    <div class="chart-tooltip" id="${containerId}_tip"></div>
+  `;
+
+  const hit = document.getElementById(containerId + '_hit');
+  const tip = document.getElementById(containerId + '_tip');
+  const cur = document.getElementById(containerId + '_cursor');
+  const d1 = document.getElementById(containerId + '_dot1');
+  const d2 = document.getElementById(containerId + '_dot2');
+
+  hit.addEventListener('mousemove', e => {
+    const rect = hit.getBoundingClientRect();
+    const rel = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const idx = Math.round(rel * (n - 1));
+    const pt1 = primary.points[idx];
+    const pt2 = secondary ? secondary.points[idx] : null;
+    if (!pt1) return;
+    const cx = xOf(idx);
+    cur.setAttribute('x1', cx); cur.setAttribute('x2', cx); cur.style.display = 'block';
+    if (pt1.y !== null && pt1.y !== undefined) {
+      d1.setAttribute('cx', cx); d1.setAttribute('cy', y1Of(pt1.y)); d1.style.display = 'block';
+    }
+    if (d2 && pt2 && pt2.y !== null && pt2.y !== undefined) {
+      d2.setAttribute('cx', cx); d2.setAttribute('cy', y2Of(pt2.y)); d2.style.display = 'block';
+    }
+    let htmlTip = `<strong>${esc(pt1.fullX || pt1.x)}</strong><br/>${esc(primary.label)}: <strong>${fmt(pt1.y)}</strong>`;
+    if (pt2 && pt2.y !== null && pt2.y !== undefined) {
+      htmlTip += `<br/>${esc(secondary.label)}: <strong>${fmt(pt2.y)}</strong>`;
+    }
+    if (pt1.extra) htmlTip += `<br/><span style="color:var(--muted)">${esc(pt1.extra)}</span>`;
+    tip.innerHTML = htmlTip;
+    tip.style.display = 'block';
+    const hostRect = host.getBoundingClientRect();
+    let left = e.clientX - hostRect.left + 14;
+    if (left + 210 > hostRect.width) left = e.clientX - hostRect.left - 210;
+    tip.style.left = Math.max(4, left) + 'px';
+    tip.style.top = Math.max(4, e.clientY - hostRect.top - 36) + 'px';
+  });
+  hit.addEventListener('mouseleave', () => {
+    cur.style.display = 'none'; d1.style.display = 'none'; if (d2) d2.style.display = 'none'; tip.style.display = 'none';
+  });
+}
+
+// ---------- 1. OVERVIEW TAB ----------
+(function renderOverview() {
+  const bcur = (SEC.battery || {}).current || {};
+  const ssum = (SEC.storage || {}).summary || {};
+  const hw = SEC.hardware || {};
+  const pwr = SEC.power_apps || {};
+  const subLabels = {battery:'电池健康', storage:'存储与闪存', thermal:'温控表现', stability:'系统稳定性', network:'网络与 Wi-Fi', hardware:'硬件供应链'};
+
+  const hScore = Math.max(0, Math.min(100, safeNum(DATA.health_score, 0)));
+  const r = 52, circ = 2 * Math.PI * r, off = circ * (1 - hScore / 100);
+  const subRows = Object.entries(DATA.sub_scores || {}).map(([k, v]) => {
+    const sv = Math.max(0, Math.min(100, safeNum(v, 0)));
+    return `
+    <div class="score-row">
+      <div class="score-label">${esc(subLabels[k] || k)}</div>
+      <div class="score-track"><div class="score-fill" style="width:${sv}%;background:${scoreColor(sv)}"></div></div>
+      <div class="score-num" style="color:${scoreColor(sv)}">${sv}</div>
+    </div>`;
+  }).join('');
+
+  const sevLabels = {critical:'严重', warning:'警告', info:'提示', good:'良好'};
+  const findingsHtml = (DATA.findings || []).map(f => {
+    const sev = sevClass(f.severity);
+    return `
+    <div class="finding ${sev}">
+      <div class="finding-title">
+        <span><span class="pill pill-${sev}">${esc(sevLabels[f.severity] || f.severity)}</span> ${esc(f.title)}</span>
+        ${f.metric_value ? `<code>${esc(f.metric_value)}</code>` : ''}
+      </div>
+      <div class="finding-detail">${esc(f.detail)}</div>
+      ${f.recommendation ? `<div class="finding-rec">💡 ${esc(f.recommendation)}</div>` : ''}
+    </div>`;
+  }).join('') || '<div class="kpi-sub">无异常告警</div>';
+
+  const screenOnVal = (pwr.screen_on_24h_min !== undefined && pwr.screen_on_24h_min !== null && Number.isFinite(Number(pwr.screen_on_24h_min)))
+    ? (Number(pwr.screen_on_24h_min) / 60).toFixed(1) + ' h'
+    : '-';
+
+  document.getElementById('panel-overview').innerHTML = `
+    <div class="grid g-4">
+      <div class="card">
+        <div class="kpi-label">电池健康 / 循环</div>
+        <div class="kpi-val">${fmt(bcur.ios_reported_health_pct, '%')}</div>
+        <div class="kpi-sub">实测 ${fmt(bcur.real_nominal_health_pct, '%')} · ${fmt(bcur.cycle_count, ' 次循环')} · 内阻 ${fmt(bcur.weighted_ra_mohm, ' mΩ')}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">可用存储空间</div>
+        <div class="kpi-val">${fmt(ssum.container_avail_gb, ' GB')}</div>
+        <div class="kpi-sub">共 ${fmt(ssum.container_total_gb, ' GB')} · 已用 ${fmt(ssum.container_used_pct, '%')}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">硬件供应链评分</div>
+        <div class="kpi-val">${fmt(hw.avg_supplier_score, ' 分')}</div>
+        <div class="kpi-sub">识别 ${(DATA.components || []).length} 项内部部件 · ${(DATA.accessories || []).length} 件关联配件</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">近 24h 亮屏时长</div>
+        <div class="kpi-val">${screenOnVal}</div>
+        <div class="kpi-sub">${fmt(pwr.screen_on_24h_min, ' 分钟')} · 峰值温度 ${fmt((SEC.battery?.recent_telemetry||{}).temp_max_c, '°C')}</div>
+      </div>
+    </div>
+
+    <div class="grid g-2 mt">
+      <div class="card">
+        <h2>综合健康评分</h2>
+        <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+          <svg width="132" height="132" viewBox="0 0 132 132">
+            <circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--border)" stroke-width="11"/>
+            <circle cx="66" cy="66" r="${r}" fill="none" stroke="${scoreColor(hScore)}" stroke-width="11"
+              stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}" transform="rotate(-90 66 66)"/>
+            <text x="66" y="64" text-anchor="middle" font-size="28" font-weight="700" fill="var(--text)">${hScore}</text>
+            <text x="66" y="84" text-anchor="middle" font-size="11.5" fill="var(--muted)">健康总分</text>
+          </svg>
+          <div style="flex:1;min-width:220px;">${subRows}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>设备档案</h2>
+        <div class="meta-kv">
+          <span>序列号</span><strong><code>${redactable(DEV.serial, 2)}</code></strong>
+          <span>备注名</span><strong>${esc(DEV.alias || '未设置（可用 CLI rename 添加）')}</strong>
+          <span>硬件型号</span><strong>${esc(DEV.model_name || DEV.model_id)} (<code>${esc(DEV.model_id)}</code>)</strong>
+          <span>芯片 SoC</span><strong>${esc(DEV.soc_name || DEV.soc || '-')} (<code>${esc(DEV.soc || '-')}</code>)</strong>
+          <span>内存 / 容量</span><strong>${fmt(DEV.memory_gb, ' GB')} / ${fmt(DEV.disk_gb, ' GB')}</strong>
+          <span>销售地区</span><strong>${esc(DEV.region_name || '-')} (<code>${esc(DEV.region_code || '-')}</code> · <code>${esc(DEV.model_number || '-')}</code> / <code>${esc(DEV.regulatory_model || '-')}</code>)</strong>
+          <span>系统版本</span><strong>${esc(DEV.product_name || DEV.platform)} ${esc(DEV.os_version)} (<code>${esc(DEV.build_version)}</code>)</strong>
+          <span>快照 ID</span><strong><code>${esc(SNAP.snapshot_id)}</code></strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h2>诊断发现与优化建议 <span class="kpi-sub">共 ${(DATA.findings||[]).length} 条</span></h2>
+      ${findingsHtml}
+    </div>
+  `;
+})();
+
+// ---------- 2. HARDWARE & SUPPLIERS TAB (3-Tier Progressive Disclosure) ----------
+(function renderHardware() {
+  const comps = DATA.components || [];
+  const hw = SEC.hardware || {};
+  const fdr = hw.fdr || {};
+  const changes = DATA.component_changes || [];
+  const modelBom = hw.model_bom || {};
+  const catalog = hw.bom_catalog || {};
+  const catalogModels = catalog.models || {};
+  const blueprints = catalog.blueprints || {};
+  const percLevels = catalog.perceptibility_levels || {};
+
+  const subIcons = {
+    display: '🖥️',
+    battery: '🔋',
+    ram: '🧠',
+    nand: '💾',
+    camera: '📷',
+    connectivity: '📡'
+  };
+
+  function buildSubsystemsForModel(selectedKey) {
+    if (selectedKey === '__current__' && modelBom.subsystems && modelBom.subsystems.length) {
+      return {
+        isCurrent: true,
+        family: modelBom.family,
+        headline: modelBom.headline,
+        subsystems: modelBom.subsystems
+      };
+    }
+    const m = catalogModels[selectedKey];
+    if (!m) return null;
+    const subs = (m.blueprints || []).map(bpKey => {
+      const bp = blueprints[bpKey];
+      if (!bp) return null;
+      const pKey = bp.perceptibility || 'minimal';
+      const pInfo = percLevels[pKey] || { label: pKey, color: 'info' };
+      return {
+        key: bp.key,
+        title: bp.title,
+        spec: (m.specs || {})[bp.key] || '',
+        detectable: !!bp.detectable,
+        detect_note: bp.detect_note || '',
+        perceptibility: pKey,
+        perceptibility_label: pInfo.label,
+        perceptibility_color: pInfo.color,
+        summary: bp.summary || '',
+        rational_advice: bp.rational_advice || '',
+        matched_suppliers: [],
+        detected_components: [],
+        suppliers: (bp.suppliers || []).map(s => ({ ...s, matched: false, matched_parts: [] }))
+      };
+    }).filter(Boolean);
+    return {
+      isCurrent: false,
+      family: m.family,
+      headline: m.headline,
+      subsystems: subs
+    };
+  }
+
+  function renderBomAccordion(selectedKey) {
+    const view = buildSubsystemsForModel(selectedKey);
+    const box = document.getElementById('bomAccordionWrap');
+    if (!box) return;
+    if (!view || !view.subsystems.length) {
+      box.innerHTML = '<div class="kpi-sub">当前设备暂未收录对应的机型 BOM 对比模板（可在下方查看本机全部实测硬件序列号）。</div>';
+      return;
+    }
+
+    const headHtml = `
+      <div class="bom-headline">
+        <div><strong>${esc(view.family)}</strong> · ${esc(view.headline)}</div>
+        <span class="pill ${view.isCurrent ? 'pill-S' : 'pill-info'}">${view.isCurrent ? '★ 当前分析机型（含本机命中高亮）' : '参考机型 BOM 对比视图'}</span>
+      </div>`;
+
+    const itemsHtml = view.subsystems.map((sub, idx) => {
+      let matchBadge = '';
+      if (view.isCurrent) {
+        if (sub.matched_suppliers && sub.matched_suppliers.length) {
+          const hitText = sub.matched_suppliers.map(m => `${m.supplier.split(' ')[0]} (${m.tier})`).join(' / ');
+          matchBadge = `<span class="pill pill-S">★ 本机命中：${esc(hitText)}</span>`;
+        } else if (sub.detected_components && sub.detected_components.length) {
+          const dc = sub.detected_components[0];
+          matchBadge = `<span class="pill pill-info">🔍 已测：${esc(dc.model || dc.supplier)}（颗粒厂未暴露）</span>`;
+        } else if (!sub.detectable) {
+          matchBadge = `<span class="pill pill-Unknown">🔒 日志不暴露厂商（纯机型 BOM 参考）</span>`;
+        }
+      }
+      const percPill = `<span class="pill pill-${percClass(sub.perceptibility_color)}">差异感知：${esc(sub.perceptibility_label.split('（')[0])}</span>`;
+
+      const rowsHtml = (sub.suppliers || []).map(s => `
+        <tr class="${s.matched ? 'bom-row-hit' : ''}">
+          <td>
+            <strong>${esc(s.name)}</strong>
+            <div class="kpi-sub">${(s.codes || []).map(c => `<code>${esc(c)}</code>`).join(' ')}</div>
+            ${s.matched ? `<div class="bom-hit-tag">★ 本机命中 · ${esc((s.matched_parts || []).join('、'))}</div>` : ''}
+          </td>
+          <td><span class="pill ${tierClass(s.tier)}">${esc(s.tier)}</span></td>
+          <td style="font-size:12.5px;">${esc(s.role)}</td>
+          <td style="font-size:12.5px;">${esc(s.tech_diff)}</td>
+          <td style="font-size:12.5px;color:var(--good);">${esc(s.pros)}</td>
+          <td style="font-size:12.5px;color:var(--muted);">${esc(s.cons)}</td>
+        </tr>`).join('');
+
+      const defaultOpen = idx === 0 ? ' open' : '';
+      return `
+        <div class="bom-item${defaultOpen}" data-bom-idx="${idx}">
+          <button type="button" class="bom-head" onclick="toggleBomItem(this)">
+            <div>
+              <div class="bom-title"><span>${subIcons[sub.key] || '⚙️'}</span><span>${esc(sub.title)}</span></div>
+              <div class="bom-spec">${esc(sub.spec || sub.summary)}</div>
+            </div>
+            <div class="bom-right">
+              ${matchBadge}
+              ${percPill}
+              <span class="bom-chev">▾</span>
+            </div>
+          </button>
+          <div class="bom-body">
+            <div class="bom-intro">${esc(sub.summary)}</div>
+            <div class="bom-detect-note">📌 识别机制：${esc(sub.detect_note)} · 感知程度：<strong>${esc(sub.perceptibility_label)}</strong></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>供应商与识别代码</th><th>梯队</th><th>供货角色</th><th>核心工艺 / 参数差异</th><th>特点</th><th>特性权衡 / 注意事项</th></tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            ${sub.rational_advice ? `<div class="bom-advice">💡 <strong>理性解读：</strong>${esc(sub.rational_advice)}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    box.innerHTML = headHtml + itemsHtml;
+  }
+
+  window.toggleBomItem = function(btn) {
+    btn.closest('.bom-item').classList.toggle('open');
+  };
+  window.setAllBomOpen = function(open) {
+    document.querySelectorAll('#bomAccordionWrap .bom-item').forEach(el => {
+      el.classList.toggle('open', open);
+    });
+  };
+
+  const renderRows = (list) => list.map(c => {
+    const keepLen = (c.category === 'mlb' || c.category === 'storage_nand') ? 2 : 3;
+    return `
+    <tr>
+      <td><strong>${esc(c.display_label)}</strong><div class="kpi-sub">${esc(c.category)}</div></td>
+      <td>${esc(c.supplier)}</td>
+      <td><span class="pill ${tierClass(c.tier)}">${esc(c.tier)} · ${esc(c.tier_label)}</span></td>
+      <td>${c.raw_serial ? `<code>${redactable(c.raw_serial, keepLen)}</code>` : ''}${c.model ? ` <code>${esc(c.model)}</code>` : ''}</td>
+      <td><code>${esc(c.prefix || '-')}</code></td>
+      <td>${c.fdr_verified === true ? '<span class="pill pill-good">原厂一致</span>' : (c.fdr_verified === false ? '<span class="pill pill-warning">已变更</span>' : '-')}</td>
+      <td style="max-width:300px;color:var(--muted);font-size:12.5px;">${esc(c.notes)}</td>
+    </tr>`;
+  }).join('');
+
+  const modelOptions = [];
+  if (modelBom.family) {
+    modelOptions.push(`<option value="__current__">当前设备：${esc(modelBom.family)} (${esc(DEV.model_id)}) [含本机实测高亮]</option>`);
+  }
+  Object.entries(catalogModels).forEach(([mid, m]) => {
+    modelOptions.push(`<option value="${esc(mid)}">参考对比：${esc(m.family)} (${esc(mid)} · ${esc(m.release_year || '')})</option>`);
+  });
+
+  document.getElementById('panel-hardware').innerHTML = `
+    <div class="grid g-3">
+      <div class="card">
+        <div class="kpi-label">供应链综合评级</div>
+        <div class="kpi-val">${fmt(hw.avg_supplier_score, ' / 100')}</div>
+        <div class="kpi-sub">已识别 ${comps.length} 项内部硬件部件</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">FDR 出厂封存校验</div>
+        <div class="kpi-val">${esc(fdr.ap_ticket || '-')}</div>
+        <div class="kpi-sub">校验通过 ${fmt(fdr.verified_properties_count, ' 项属性')} · 封存 ${esc(fdr.seal_date || '-')}</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">部件更换检测</div>
+        <div class="kpi-val">${changes.length === 0 ? '无变更' : changes.length + ' 项变更'}</div>
+        <div class="kpi-sub">跨快照自动比对所有硬件序列号</div>
+      </div>
+    </div>
+
+    ${modelOptions.length ? `
+    <div class="card mt">
+      <div class="bom-toolbar">
+        <div>
+          <h2 style="margin:0;">主流 iPhone 同配置多供应商 BOM 差异对比</h2>
+          <div class="kpi-sub">渐进式披露：默认展示每项配置摘要与本机命中结论，点击任意硬件项展开供应商工艺、特性与理性建议</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="bomModelSelect" class="bom-select">${modelOptions.join('')}</select>
+          <button class="btn" onclick="setAllBomOpen(true)">全部展开</button>
+          <button class="btn" onclick="setAllBomOpen(false)">全部收起</button>
+        </div>
+      </div>
+      <div id="bomAccordionWrap"></div>
+    </div>` : ''}
+
+    <details class="raw-bom-details">
+      <summary>
+        <span>🔍 底层原始硬件部件序列号与 FDR 校验明细（共 ${comps.length} 项）</span>
+        <span class="kpi-sub">点击展开 / 收起完整原始编码表 ▾</span>
+      </summary>
+      <div class="raw-bom-inner">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <span class="kpi-sub">包含 ioreg / FDR / Powerlog 提取的原始部件序列号、前缀及来源</span>
+          <input id="hwSearch" class="search-input" placeholder="筛选部件 / 供应商 / 序列号..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>部件</th><th>供应商判定</th><th>梯队评级</th><th>序列号 / 型号</th><th>前缀</th><th>FDR 校验</th><th>说明</th></tr></thead>
+            <tbody id="hwTbody">${renderRows(comps)}</tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  `;
+
+  if (modelOptions.length) {
+    const sel = document.getElementById('bomModelSelect');
+    renderBomAccordion(sel.value);
+    sel.addEventListener('change', e => renderBomAccordion(e.target.value));
+  }
+
+  document.getElementById('hwSearch').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    const filtered = comps.filter(c => JSON.stringify(c).toLowerCase().includes(q));
+    document.getElementById('hwTbody').innerHTML = renderRows(filtered);
+  });
+})();
+
+// ---------- 3. BATTERY TAB ----------
+(function renderBattery() {
+  const batt = SEC.battery || {};
+  const bcur = batt.current || {};
+  const bfac = batt.factory || {};
+  const bdeg = batt.degradation || {};
+  const daily = batt.daily_history || [];
+  const recent = (batt.recent_telemetry || {}).recent_series || [];
+  const adapters = batt.adapters || [];
+
+  document.getElementById('panel-battery').innerHTML = `
+    <div class="grid g-4">
+      <div class="card"><div class="kpi-label">循环次数</div><div class="kpi-val">${fmt(bcur.cycle_count, ' 次')}</div><div class="kpi-sub">日均 ${fmt(bdeg.avg_cycles_per_day, ' 次')} · 首次启用 ${esc(bfac.first_use_date || '-')}</div></div>
+      <div class="card"><div class="kpi-label">标称容量 / 设计容量</div><div class="kpi-val">${fmt(bcur.nominal_capacity_mah, ' mAh')}</div><div class="kpi-sub">设计 ${fmt(bcur.design_capacity_mah, ' mAh')} · 原始满充 ${fmt(bcur.raw_max_capacity_mah, ' mAh')} · Qmax ${fmt(bcur.qmax_mah)}</div></div>
+      <div class="card"><div class="kpi-label">电池内阻 (WeightedRa)</div><div class="kpi-val">${fmt(bcur.weighted_ra_mohm, ' mΩ')}</div><div class="kpi-sub">初始 ${fmt(bdeg.ra_start_mohm, ' mΩ')} → 最新 ${fmt(bdeg.ra_latest_mohm, ' mΩ')}</div></div>
+      <div class="card"><div class="kpi-label">80% 寿命预测</div><div class="kpi-val">${fmt(bdeg.est_total_cycles_at_80pct, ' 次')}</div><div class="kpi-sub">约剩 ${fmt(bdeg.est_remaining_cycles_to_80pct, ' 次循环')} · 每百次衰减 ${fmt(bdeg.loss_pct_per_100_cycles, '%')}</div></div>
+    </div>
+
+    <div class="card mt">
+      <h2>历史电池衰减曲线（标称容量 mAh vs 循环次数）
+        <div>
+          <button class="btn active" onclick="drawBattDaily('all', this)">全部 (${daily.length}天)</button>
+          <button class="btn" onclick="drawBattDaily(90, this)">近90天</button>
+          <button class="btn" onclick="drawBattDaily(30, this)">近30天</button>
+        </div>
+      </h2>
+      <div class="chart-box" id="chartBattDaily"></div>
+    </div>
+
+    <div class="grid g-2 mt">
+      <div class="card">
+        <h2>电池内阻与健康百分比趋势</h2>
+        <div class="chart-box" id="chartBattRa"></div>
+      </div>
+      <div class="card">
+        <h2>近期电量与电池温度曲线 (PLSQL)</h2>
+        <div class="chart-box" id="chartBattRecent"></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h2>近期使用过的充电器 / 适配器</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>功率 (W)</th><th>类型</th><th>厂商</th><th>型号</th><th>连接次数</th><th>最近一次</th></tr></thead>
+          <tbody>
+            ${adapters.map(a => `<tr><td><strong>${fmt(a.watts, 'W')}</strong></td><td>${a.is_wireless ? '无线/MagSafe' : '有线 USB-C'}</td><td>${esc(a.manufacturer)}</td><td>${esc(a.model || '-')}</td><td>${fmt(a.count)}</td><td><code>${esc((a.last_seen||'').slice(0,19))}</code></td></tr>`).join('') || '<tr><td colspan="6" class="kpi-sub">暂无记录</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  window.drawBattDaily = function(range, btn) {
+    if (btn) {
+      btn.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    const sub = range === 'all' ? daily : daily.slice(-range);
+    renderLineChart('chartBattDaily', [
+      { label: '标称容量 (mAh)', color: '#0071e3', points: sub.map(d => ({ x: String(d.date || '').slice(5), fullX: d.date, y: d.nominal_capacity, extra: `iOS健康:${d.max_capacity_pct ?? '-'}% · 内阻:${d.weighted_ra ?? '-'}mΩ` })) },
+      { label: '循环次数', color: '#f59e0b', points: sub.map(d => ({ x: String(d.date || '').slice(5), fullX: d.date, y: d.cycle_count })) }
+    ]);
+  };
+  drawBattDaily('all');
+
+  renderLineChart('chartBattRa', [
+    { label: '电池内阻 WeightedRa (mΩ)', color: '#dc2626', points: daily.map(d => ({ x: String(d.date || '').slice(5), fullX: d.date, y: d.weighted_ra })) },
+    { label: 'iOS 最大容量 (%)', color: '#16a34a', points: daily.map(d => ({ x: String(d.date || '').slice(5), fullX: d.date, y: d.max_capacity_pct })) }
+  ]);
+
+  renderLineChart('chartBattRecent', [
+    { label: '电池电量 (%)', color: '#16a34a', points: recent.map(r => ({ x: String(r.t||'').slice(11,16), fullX: r.t, y: r.level })) },
+    { label: '电池温度 (°C)', color: '#ea580c', points: recent.map(r => ({ x: String(r.t||'').slice(11,16), fullX: r.t, y: r.temp_c })) }
+  ], { y1Min: 0, y1Max: 100, y2Dec: 1 });
+})();
+
+// ---------- 4. POWER & APPS TAB ----------
+(function renderPower() {
+  const pwr = SEC.power_apps || {};
+  const apps10d = pwr.apps_10d || [];
+  const apps24h = pwr.apps_24h || [];
+  const subs = Object.entries(pwr.subsystem_totals || {});
+  const topNet = pwr.top_network_processes || [];
+
+  document.getElementById('panel-power').innerHTML = `
+    <div class="grid g-2">
+      <div class="card">
+        <h2>耗电 Top 12 App
+          <div>
+            <button class="btn active" onclick="switchAppRange('10d', this)">近 10 天</button>
+            <button class="btn" onclick="switchAppRange('24h', this)">近 24 小时</button>
+          </div>
+        </h2>
+        <div id="appBars"></div>
+      </div>
+      <div class="card">
+        <h2>硬件子系统能耗占比</h2>
+        <div id="subBars"></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h2>App 耗电明细表
+        <input id="appSearch" class="search-input" placeholder="搜索 App 或 Bundle ID..." />
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>App</th><th>Bundle ID</th><th>实测占比</th><th>前台 (分)</th><th>后台 (分)</th><th>主耗电子系统</th></tr></thead>
+          <tbody id="appTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h2>流量消耗 Top 15 进程 (Powerlog 周期)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>进程</th><th>Wi-Fi (MB)</th><th>蜂窝 (MB)</th><th>总计 (MB)</th></tr></thead>
+          <tbody>
+            ${topNet.slice(0,15).map(p => `<tr><td><code>${esc(p.process)}</code></td><td>${fmt(p.wifi_mb)}</td><td>${fmt(p.cell_mb)}</td><td><strong>${fmt(p.total_mb)}</strong></td></tr>`).join('') || '<tr><td colspan="4" class="kpi-sub">暂无数据</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  let currentApps = apps10d.length ? apps10d : apps24h;
+  function paintApps(list) {
+    const mx = Math.max(1, ...list.slice(0,12).map(a => safeNum(a.energy_share_pct, 0)));
+    document.getElementById('appBars').innerHTML = list.slice(0,12).map(a => {
+      const share = Math.max(0, safeNum(a.energy_share_pct, 0));
+      const barW = Math.min(100, share / mx * 100).toFixed(1);
+      return `
+      <div class="hbar-row">
+        <div class="hbar-name" title="${esc(a.bundle_id)}">${esc(a.name)}</div>
+        <div class="hbar-track"><div class="hbar-fill" style="width:${barW}%"></div></div>
+        <div class="hbar-val"><strong>${fmt(a.energy_share_pct, '%')}</strong> · ${fmt(a.fg_min, 'm')}</div>
+      </div>`;
+    }).join('') || '<div class="kpi-sub">暂无数据</div>';
+
+    document.getElementById('appTbody').innerHTML = list.slice(0,40).map(a => `
+      <tr>
+        <td><strong>${esc(a.name)}</strong></td>
+        <td><code>${esc(a.bundle_id)}</code></td>
+        <td><strong>${fmt(a.energy_share_pct, '%')}</strong> <span class="kpi-sub">(iOS:${fmt(a.energy_pct_ios, '%')})</span></td>
+        <td>${fmt(a.fg_min)}</td>
+        <td>${fmt(a.bg_min)}</td>
+        <td><code>${esc(a.top_subsystem || '-')}</code></td>
+      </tr>`).join('');
+  }
+
+  window.switchAppRange = function(mode, btn) {
+    btn.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentApps = mode === '10d' ? apps10d : apps24h;
+    paintApps(currentApps);
+  };
+  paintApps(currentApps);
+
+  document.getElementById('appSearch').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    paintApps(currentApps.filter(a => (String(a.name || '') + ' ' + String(a.bundle_id || '')).toLowerCase().includes(q)));
+  });
+
+  const normSubs = subs.slice(0,10).map(([k, v]) => [k, Math.max(0, safeNum(v, 0))]);
+  const maxSub = Math.max(1, ...normSubs.map(s => s[1]));
+  const totalSub = subs.reduce((acc, s) => acc + Math.max(0, safeNum(s[1], 0)), 0) || 1;
+  document.getElementById('subBars').innerHTML = normSubs.map(([k, v]) => `
+    <div class="hbar-row">
+      <div class="hbar-name">${esc(k)}</div>
+      <div class="hbar-track"><div class="hbar-fill" style="width:${Math.min(100, v/maxSub*100).toFixed(1)}%;background:linear-gradient(90deg,#10b981,#06b6d4)"></div></div>
+      <div class="hbar-val">${(v/totalSub*100).toFixed(1)}%</div>
+    </div>`).join('') || '<div class="kpi-sub">暂无数据</div>';
+})();
+
+// ---------- 5. THERMAL & STORAGE TAB ----------
+(function renderThermalStorage() {
+  const therm = SEC.thermal || {};
+  const tm = therm.thermal_model || {};
+  const tser = therm.thermal_series || [];
+  const stor = SEC.storage || {};
+  const ssum = stor.summary || {};
+  const nh = stor.nand_health || {};
+  const tot = Math.max(0.001, safeNum(ssum.container_total_gb, 1));
+  const segs = [
+    { label: '用户数据 (/private/var/mobile)', gb: Math.max(0, safeNum(ssum.mobile_user_data_gb, 0)), color: '#0071e3' },
+    { label: '系统/App数据 (/private/var)', gb: Math.max(0, safeNum(ssum.var_system_data_gb, 0)), color: '#8b5cf6' },
+    { label: '系统镜像 & Preboot', gb: Math.max(0, safeNum(ssum.root_os_gb, 0) + safeNum(ssum.preboot_gb, 0)), color: '#f59e0b' },
+    { label: '可用空间', gb: Math.max(0, safeNum(ssum.container_avail_gb, 0)), color: '#16a34a' },
+  ];
+
+  document.getElementById('panel-thermal_storage').innerHTML = `
+    <div class="card">
+      <h2>存储空间分布（总计 ${fmt(ssum.container_total_gb, ' GB')} · 已用 ${fmt(ssum.container_used_pct, '%')}）</h2>
+      <div class="seg-bar">
+        ${segs.map(s => `<div style="width:${Math.min(100, s.gb/tot*100).toFixed(1)}%;background:${s.color}" title="${s.label}: ${s.gb.toFixed(1)} GB"></div>`).join('')}
+      </div>
+      <div class="seg-legend">
+        ${segs.map(s => `<span><span class="dot" style="background:${s.color}"></span>${s.label}: <strong>${s.gb.toFixed(1)} GB</strong></span>`).join('')}
+      </div>
+      <div class="grid g-4 mt">
+        <div class="acc-card"><div class="kpi-label">NAND 新增坏块</div><div class="kpi-val" style="font-size:22px">${fmt(nh.grown_bad_blocks)}</div><div class="kpi-sub">出厂坏块 ${fmt(nh.factory_bad_blocks)}</div></div>
+        <div class="acc-card"><div class="kpi-label">NAND 磨损度 (EOL%)</div><div class="kpi-val" style="font-size:22px">${fmt(nh.max_eol_percent, '%')}</div><div class="kpi-sub">最大 Band 擦写 ${fmt(nh.max_band_cycles)} 次</div></div>
+        <div class="acc-card"><div class="kpi-label">CacheDelete 清理</div><div class="kpi-val" style="font-size:22px">${fmt(stor.cache_delete_total_events, ' 次')}</div><div class="kpi-sub">累计释放 ${fmt(stor.cache_delete_total_purged_gb, ' GB')}</div></div>
+        <div class="acc-card"><div class="kpi-label">充电输入均/峰功率</div><div class="kpi-val" style="font-size:22px">${fmt(tm.sys_power_avg_w, ' W')}</div><div class="kpi-sub">输入峰值 ${fmt(tm.sys_power_max_w, ' W')} · 充入峰值 ${fmt(tm.batt_power_max_w, ' W')}</div></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h2>充电热模型温度与输入功率曲线 (ThermalModel)</h2>
+      <div class="chart-box" id="chartThermal"></div>
+    </div>
+  `;
+
+  renderLineChart('chartThermal', [
+    { label: '设备温度 (°C)', color: '#dc2626', points: tser.map(r => ({ x: String(r.t||'').slice(5,16), fullX: r.t, y: r.temp_c })) },
+    { label: '充电输入功率 (W)', color: '#7c3aed', points: tser.map(r => ({ x: String(r.t||'').slice(5,16), fullX: r.t, y: r.sys_w })) }
+  ], { y1Dec: 1, y2Dec: 2 });
+})();
+
+// ---------- 6. STABILITY & NETWORK TAB ----------
+(function renderStabilityNet() {
+  const stab = SEC.stability || {};
+  const js = stab.jetsam_snapshot || {};
+  const exits = stab.process_exits || {};
+  const wifi = (SEC.network || {}).wifi || {};
+
+  document.getElementById('panel-stability_net').innerHTML = `
+    <div class="grid g-4">
+      <div class="card"><div class="kpi-label">Jetsam 杀后台次数</div><div class="kpi-val">${fmt(exits.jetsam_kills)}</div><div class="kpi-sub">RunningBoard 终止 ${fmt(exits.runningboard_kills)} 次</div></div>
+      <div class="card"><div class="kpi-label">Signal 异常终止</div><div class="kpi-val">${fmt(exits.signal_crashes)}</div><div class="kpi-sub">最近崩溃 .ips ${fmt((stab.crashes||{}).total_ips_files)} 份</div></div>
+      <div class="card"><div class="kpi-label">Wi-Fi 漫游平均延迟</div><div class="kpi-val">${fmt(wifi.roam_latency_avg_ms, ' ms')}</div><div class="kpi-sub">漫游 ${fmt(wifi.roam_total)} 次 · 乒乓 ${fmt(wifi.roam_ping_pong_count)} 次</div></div>
+      <div class="card"><div class="kpi-label">Wi-Fi 自动恢复触发</div><div class="kpi-val">${fmt(wifi.recovery_total, ' 次')}</div><div class="kpi-sub">${esc((wifi.recovery_reasons?.[0]||{}).reason || '正常')}</div></div>
+    </div>
+
+    <div class="grid g-2 mt">
+      <div class="card">
+        <h2>内存占用 Top 12 进程 (采集瞬间)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>进程</th><th>当前 (MB)</th><th>峰值 (MB)</th><th>优先级</th></tr></thead>
+            <tbody>
+              ${(js.top_memory_processes||[]).slice(0,12).map(p => `<tr><td><code>${esc(p.name)}</code></td><td><strong>${fmt(p.footprint_mb)}</strong></td><td>${fmt(p.peak_mb)}</td><td>${esc(p.priority)}</td></tr>`).join('') || '<tr><td colspan="4" class="kpi-sub">暂无</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Jetsam 内存回收 Top 12 进程</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>进程</th><th>被回收次数</th></tr></thead>
+            <tbody>
+              ${(exits.top_jetsam_killed||[]).slice(0,12).map(p => `<tr><td><code>${esc(p.process)}</code></td><td><strong>${fmt(p.count)}</strong></td></tr>`).join('') || '<tr><td colspan="2" class="kpi-sub">暂无</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+})();
+
+// ---------- 7. ACCESSORIES TAB ----------
+(function renderAccessories() {
+  const accs = DATA.accessories || [];
+  document.getElementById('panel-accessories').innerHTML = `
+    <div class="card">
+      <h2>已从设备日志中自动发现并归档的配件 (${accs.length} 件)</h2>
+      <div class="grid g-3">
+        ${accs.map(a => `
+          <div class="acc-card">
+            <div class="acc-cat">${esc(a.category)}</div>
+            <div class="acc-name">${esc(a.name)}</div>
+            <div class="meta-kv">
+              <span>型号</span><strong><code>${esc(a.model || '-')}</code></strong>
+              <span>序列号</span><strong><code>${redactable(a.serial || '-', 2)}</code></strong>
+              <span>固件/系统</span><strong><code>${esc(a.firmware || '-')}</code></strong>
+              <span>厂商</span><strong>${esc(a.manufacturer || '-')}</strong>
+              <span>最近活跃</span><strong>${esc((a.last_seen_at||'').slice(0,19) || '-')}</strong>
+              ${Object.entries(a.metrics || {}).filter(([k]) => k !== 'events').map(([k,v]) => `<span>${esc(k)}</span><strong>${esc(v)}</strong>`).join('')}
+            </div>
+          </div>`).join('') || '<div class="kpi-sub">本次快照未发现配件记录。</div>'}
+      </div>
+    </div>
+  `;
+})();
+</script>
+</body>
+</html>

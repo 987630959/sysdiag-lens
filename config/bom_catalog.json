@@ -1,0 +1,560 @@
+{
+  "_meta": {
+    "version": "1.1",
+    "description": "主流 iPhone (13 ~ 18 系列) 硬件配置与同配置多供应商技术特性对比知识库。区分可从 sysdiagnose 日志实测识别的部件与仅作机型科普参考的信息。",
+    "source_note": "本文件整理自公开发布的第三方拆解报告、JEDEC 公开标准规范以及用户社区公开分享的日志样本，不包含任何厂商内部保密资料。各供应商原装部件均经过整机厂商出厂标定，表中梯度与特性对比仅供硬件爱好者技术交流参考，不构成产品质量优劣定性或售后退换依据。",
+    "rights_notice": "所有提及的公司、品牌与技术名称均归各自权利人所有。若相关权利人对条目内容或表述存有异议，请通过仓库 GitHub Issues 或 Private Security Advisory 联系维护者提交修订或移除申请。",
+    "perceptibility_levels": {
+      "medium": {"label": "中等（暗光/大角度侧视等特定场景可能察觉风格差异）", "color": "warn"},
+      "low_medium": {"label": "低~中（极端微距/弱网对比下偶有细微差异）", "color": "info"},
+      "low": {"label": "极低（使用环境与充放电习惯影响远大于供应商差异）", "color": "good"},
+      "minimal": {"label": "几乎无感知（统一整机时序与主控协议管理）", "color": "good"}
+    }
+  },
+  "component_blueprints": {
+    "display_pro_ltpo": {
+      "key": "display",
+      "title": "屏幕面板 (ProMotion 120Hz LTPO OLED)",
+      "detectable": true,
+      "detect_note": "可从 ioreg raw-panel-serial-number / FDR drp# 精确读取前 3 位批次代码",
+      "match_slots": ["display_panel"],
+      "perceptibility": "medium",
+      "summary": "Pro 系列屏幕主要由三星显示与 LG Display 多产线协同供应。由于有机发光材料配方与像素蒸镀公差不同，在极暗光灰阶或大角度斜视时可能呈现轻微色温风格差异。",
+      "rational_advice": "各供应商面板出厂前均经过逐台色彩标定（True Tone / P3 广色域标准一致），日常正面正常亮度观看差异极小，建议以本人实际肉眼舒适度为准，无需盲目追求特定代码。",
+      "suppliers": [
+        {
+          "id": "samsung_g9n",
+          "name": "Samsung Display · 高阶分选批次",
+          "codes": ["G9N"],
+          "tier": "S",
+          "role": "Pro 系列主力供货批次",
+          "tech_diff": "采用三星显示当季旗舰有机发光材料体系（如 M14 等），灰阶分选公差较严",
+          "pros": "纯白与低亮度灰阶均匀性一致性高，大角度侧视色温偏移较小，峰值激发亮度响应积极",
+          "cons": "低亮度高频/低频 PWM 混合调光策略下，个别频闪敏感用户仍需关注自身用眼感受"
+        },
+        {
+          "id": "samsung_g9q_g9p",
+          "name": "Samsung Display · 主力量产批次",
+          "codes": ["G9Q", "G9P"],
+          "tier": "A+",
+          "role": "Pro 系列主力量产批次",
+          "tech_diff": "同属三星显示产线与发光材料体系，按出厂光学分选区间划分为 G9Q 与 G9P",
+          "pros": "峰值亮度、色域覆盖与正面通透度与 G9N 属同一水准，正常使用难以区分",
+          "cons": "极暗环境下纯深灰背景的细微均匀度公差范围按标准量产档位执行"
+        },
+        {
+          "id": "lg_gvc",
+          "name": "LG Display · 高阶分选批次",
+          "codes": ["GVC"],
+          "tier": "A+",
+          "role": "Pro 系列核心供货批次",
+          "tech_diff": "LG Display LTPO OLED 高阶分选产线，默认白点色温调校偏向柔和温润",
+          "pros": "画面观感细腻温和，长时间文字阅读舒适度反馈良好",
+          "cons": "超大角度斜视时色温偏移方向（略偏冷或偏暖）与三星面板特性略有不同"
+        },
+        {
+          "id": "lg_gh3",
+          "name": "LG Display · 标准量产批次",
+          "codes": ["GH3", "GH5", "G9L"],
+          "tier": "B+",
+          "role": "Pro 系列标准量产批次",
+          "tech_diff": "通过原厂认证的 LTPO OLED 标准量产档位，完整支持自适应刷新率与 HDR 显示",
+          "pros": "满足原厂全部色准、HDR 峰值与寿命标准，正面常规观看显示清晰正常",
+          "cons": "大角度侧视色温变化幅度在个体样本间的离散度相对高于高阶分选批次"
+        }
+      ]
+    },
+    "display_std_oled": {
+      "key": "display",
+      "title": "屏幕面板 (OLED)",
+      "detectable": true,
+      "detect_note": "可从 ioreg raw-panel-serial-number / FDR drp# 精确读取前 3 位批次代码",
+      "match_slots": ["display_panel"],
+      "perceptibility": "medium",
+      "summary": "标准版及 e 系列屏幕通常由三星显示、LG Display、京东方等多家面板厂协同供应，正面色准均按统一标准校色，差异主要体现在色温风格与斜视特性。",
+      "rational_advice": "各家面板均符合整机出厂亮度、色准与可靠性规范；无论命中哪家，只要自身日常观看无明显阴阳屏或不适感即为合格好屏。",
+      "suppliers": [
+        {
+          "id": "samsung_std",
+          "name": "Samsung Display (三星显示)",
+          "codes": ["G9N", "G9Q", "G9P"],
+          "tier": "S",
+          "role": "主力供应商之一",
+          "tech_diff": "成熟 OLED 发光材料体系，发光效率与像素均匀性控制成熟",
+          "pros": "侧视色温稳定性好、户外强光激发清晰度高",
+          "cons": "默认观感偏清亮锐利，部分偏好暖色护眼风格的用户习惯开启原彩显示调节"
+        },
+        {
+          "id": "lg_std",
+          "name": "LG Display (LG 显示)",
+          "codes": ["GVC", "GH3", "GH5"],
+          "tier": "A",
+          "role": "核心供应商之一",
+          "tech_diff": "色彩调校偏向自然柔和，包含 GVC 与 GH3/GH5 等不同量产批次",
+          "pros": "正面色彩过渡自然，低亮度阅读观感温和",
+          "cons": "大角度倾斜观看时可能出现面板固有的轻微冷暖色偏特性"
+        },
+        {
+          "id": "boe_std",
+          "name": "BOE (京东方)",
+          "codes": ["J5V", "B02", "B03"],
+          "tier": "B",
+          "role": "标准版主力合规供应商之一",
+          "tech_diff": "成熟柔性 OLED 量产线，色调自然偏暖，通过整机厂商光学与寿命认证",
+          "pros": "正面色彩舒适柔和，完整支持原厂亮度、原彩显示与广色域标准",
+          "cons": "极暗光纯灰测试图下的细微均匀度个体差异受批次公差影响"
+        }
+      ]
+    },
+    "ram_lpddr5x": {
+      "key": "ram",
+      "title": "运行内存 (DRAM / PoP 封装)",
+      "detectable": true,
+      "detect_note": "可从 ioreg/IODeviceTree.txt (chosen -> dram-vendor / dram-vendor-id / dram-type / dram-size) 直接读取内存颗粒厂商、JEDEC ID 与物理容量",
+      "match_slots": ["dram_memory"],
+      "perceptibility": "minimal",
+      "summary": "运行内存以封装堆叠形式与主芯片协同工作，通过 IODeviceTree 可读出具体颗粒厂商（Samsung 0x01 / SK Hynix 0x06 / Micron 0xFF）；三家均按统一频率、时序与电压规范运行。",
+      "rational_advice": "运行内存属于典型的「零体感差异」部件：实际带宽、延迟与后台留存能力取决于物理容量（如 8GB vs 12GB）和系统内存管理，三家全球主流存储大厂在日常使用中无性能差别。",
+      "suppliers": [
+        {
+          "id": "ram_hynix",
+          "name": "SK Hynix (SK 海力士)",
+          "codes": ["hynix", "0x06"],
+          "tier": "S",
+          "role": "主力 DRAM 供应商",
+          "tech_diff": "先进制程 HKMG LPDDR5/LPDDR5X 工艺，高频信号完整性与能效设计成熟",
+          "pros": "高带宽负载下能效表现均衡，大规模量产稳定性成熟",
+          "cons": "在整机统一锁定 JEDEC/定制时序下，与同规格其他厂商无实际读写速度差异"
+        },
+        {
+          "id": "ram_samsung",
+          "name": "Samsung Semiconductor (三星半导体)",
+          "codes": ["samsung", "0x01"],
+          "tier": "S",
+          "role": "主力 DRAM 供应商",
+          "tech_diff": "EUV 制程 LPDDR5/LPDDR5X 颗粒，超薄封装与温控耐受性经验丰富",
+          "pros": "供货体量大、高温高负载持续运行稳定性成熟",
+          "cons": "在整机统一频率与时序规范下，日常体感与其他两家一致"
+        },
+        {
+          "id": "ram_micron",
+          "name": "Micron (美光)",
+          "codes": ["micron", "0xff", "0x03"],
+          "tier": "A+",
+          "role": "核心 DRAM 供应商",
+          "tech_diff": "1β nm 级高密度低功耗制程路线，轻负载待机功耗控制优秀",
+          "pros": "低电压待机能效表现良好，长周期可靠性稳定",
+          "cons": "在整机统一时序管理下，吞吐性能与另两家保持一致标准"
+        }
+      ]
+    },
+    "nand_flash": {
+      "key": "nand",
+      "title": "闪存存储 (NVMe NAND)",
+      "detectable": true,
+      "detect_note": "可从 ioreg/IOService.txt (Controller Characteristics -> vendor-name / manufacturer-id / nand-marketing-name / default-bits-per-cell) 读取闪存颗粒厂商、TLC/QLC 类型及 ASPSnapshots 实测磨损",
+      "match_slots": ["storage_ssd"],
+      "perceptibility": "minimal",
+      "summary": "整机采用自研 ANS 系列 NVMe 控制器配合多家一线 NAND 闪存颗粒；通过 IOService 可识别颗粒厂牌（铠侠/海力士/西数/三星）及单元位数（3-bit TLC / 4-bit QLC），并可读取实测坏块与寿命消耗 EOL%。",
+      "rational_advice": "日常使用中颗粒厂牌本身几乎无体感差距，真正影响读写与寿命的是：① 容量档位（大容量并行通道更多）；② 单元类型（3-bit TLC 持续写入特性异于 4-bit QLC）；③ 保持 15% 以上可用空间并关注实测「新增坏块」与「EOL%」。",
+      "suppliers": [
+        {
+          "id": "nand_kioxia",
+          "name": "Kioxia (铠侠 / 原东芝)",
+          "codes": ["kioxia", "toshiba", "0x98"],
+          "tier": "A+",
+          "role": "长期核心 NAND 供应商（驱动层常显示历史标识 Toshiba）",
+          "tech_diff": "BiCS 3D NAND 架构，与自研 ANS 控制器固件协同历史悠久",
+          "pros": "擦写寿命与长期数据保持稳定性表现均衡，随机读写响应成熟",
+          "cons": "不同容量档位的极限顺序写入峰值主要受并行 Die 数量而非品牌限制"
+        },
+        {
+          "id": "nand_hynix",
+          "name": "SK Hynix (SK 海力士)",
+          "codes": ["hynix", "0xad"],
+          "tier": "A+",
+          "role": "核心主力 NAND 供应商",
+          "tech_diff": "高堆叠 4D NAND 架构，配合主控动态 SLC 缓存吞吐效率高",
+          "pros": "顺序读写吞吐与高密度大容量封装表现稳定",
+          "cons": "日常应用加载体验与同容量其他原厂颗粒无体感差异"
+        },
+        {
+          "id": "nand_wd",
+          "name": "Western Digital / SanDisk (西数/闪迪)",
+          "codes": ["wd", "sandisk", "western", "0x45"],
+          "tier": "A",
+          "role": "核心 NAND 供应商（与铠侠共享合资晶圆研发体系）",
+          "tech_diff": "同源 BiCS 3D NAND 晶圆架构，按整机统一固件与可靠性标准封装测试",
+          "pros": "底层晶圆架构成熟，耐用性与一致性符合原厂规范",
+          "cons": "实际读写速度与同容量铠侠/海力士处于同一性能区间"
+        },
+        {
+          "id": "nand_samsung",
+          "name": "Samsung Semiconductor (三星半导体)",
+          "codes": ["samsung", "0xec"],
+          "tier": "S",
+          "role": "特定容量/批次核心供应商",
+          "tech_diff": "三星 V-NAND 垂直堆叠闪存技术，高负载持续写入一致性良好",
+          "pros": "大文件连续写入稳定性与擦写耐久性表现优异",
+          "cons": "不同机型年代的供货排产占比随供应链调配有所波动"
+        }
+      ]
+    },
+    "battery_pack_cell": {
+      "key": "battery",
+      "title": "电池封装模组 & 电芯",
+      "detectable": true,
+      "detect_note": "可从 AppleSmartBattery.Serial 读取封装厂前缀（F5D/F8Y/C3F/DTP/F9G），并追踪循环、实测容量与内阻 WeightedRa",
+      "match_slots": ["battery_pack", "battery_cell"],
+      "perceptibility": "low",
+      "summary": "电池由「电芯制造厂（如 ATL/冠宇等）」与「Pack 模组封装厂（德赛/欣旺达/新普/华普）」分工协作。长期电池健康度主要由环境温度与充放电深度决定。",
+      "rational_advice": "各家原厂认证封装厂均采用统一 BMS 保护规范并共享主流一线电芯体系。评估本机电池状态时，建议直接参考本工具实测的「内阻 WeightedRa」「每百次循环衰减率」与「历史最高温度」，无需因封装厂前缀产生焦虑。",
+      "suppliers": [
+        {
+          "id": "batt_simplo",
+          "name": "新普科技 (Simplo)",
+          "codes": ["C3F", "DTP"],
+          "tier": "A+",
+          "role": "资深电池模组封装供应商",
+          "tech_diff": "成熟 BMS 保护板集成与精密封装工艺，常见于 Pro 与笔记本产品线",
+          "pros": "长期循环稳定性与低温放电一致性表现稳健",
+          "cons": "不同批次出厂初始容量冗余（Qmax）随电芯批次存在正常公差波动"
+        },
+        {
+          "id": "batt_sunwoda",
+          "name": "欣旺达 (Sunwoda)",
+          "codes": ["F8Y"],
+          "tier": "A+",
+          "role": "核心电池模组封装供应商",
+          "tech_diff": "广泛配套高能量密度异形与金属壳体电池封装方案",
+          "pros": "近年多代机型社区样本显示循环容量保持率与快充温控表现良好",
+          "cons": "与所有锂电池一致，长期高温边充边高负载使用仍会加速化学老化"
+        },
+        {
+          "id": "batt_desay",
+          "name": "德赛电池 (Desay 惠州)",
+          "codes": ["F5D"],
+          "tier": "A",
+          "role": "主力电池模组封装供应商",
+          "tech_diff": "大规模自动化 Pack 封装主力产线，长期配套一线高密度电芯",
+          "pros": "工艺成熟度高、安全保护与量产一致性经过超大规模市场验证",
+          "cons": "出厂初始超配容量比例在不同生产周期存在常规正负公差"
+        },
+        {
+          "id": "batt_huapu",
+          "name": "华普科技 (Huapu)",
+          "codes": ["F9G"],
+          "tier": "A-",
+          "role": "原厂认证电池模组封装供应商",
+          "tech_diff": "按整机 1000 次循环健康度设计标准认证的合规 Pack 产线",
+          "pros": "完整通过原厂安全、快充协议与寿命标准认证，日常使用体验一致",
+          "cons": "进入供应链时间相对较新，社区超长周期（3 年以上）公开统计样本仍在持续积累"
+        }
+      ]
+    },
+    "camera_pro": {
+      "key": "camera",
+      "title": "摄像头模组 & CMOS 传感器",
+      "detectable": true,
+      "detect_note": "可从 ioreg 读取主摄/超广角/长焦/前摄/红外每颗镜头的独立模组序列号前缀",
+      "match_slots": ["camera_rear_main", "camera_rear_ultrawide", "camera_rear_tele", "camera_front"],
+      "perceptibility": "low_medium",
+      "summary": "图像传感器主要由索尼 (Sony) 供应，镜头与防抖马达精密模组封装由 LG Innotek、高伟电子、富士康/夏普等多家厂商按镜头分工协作，单台设备多颗镜头来自不同模组厂属于常态。",
+      "rational_advice": "成像画质核心取决于 CMOS 传感器规格、镜片光学设计与系统 ISP 计算摄影管线；各原厂认证模组厂均经过严格光轴与防抖标定。",
+      "suppliers": [
+        {
+          "id": "cam_lgi",
+          "name": "LG Innotek (LG 伊诺特)",
+          "codes": ["GCF", "DN8"],
+          "tier": "S",
+          "role": "旗舰高复杂度镜头主力模组厂",
+          "tech_diff": "深耕主动光轴校准（AA）与四重反射棱镜/传感器位移防抖精密组装",
+          "pros": "潜望长焦与大底主摄的防抖标定及边缘解析一致性成熟",
+          "cons": "整机通常会按不同焦段镜头在多家核心模组厂之间平衡分配产能"
+        },
+        {
+          "id": "cam_cowell",
+          "name": "高伟电子 (Cowell / 立讯光学体系)",
+          "codes": ["DNM"],
+          "tier": "A+",
+          "role": "核心主力光学模组厂",
+          "tech_diff": "高洁净度自动化 FC 倒装封装产线，广泛覆盖前摄、超广角与主摄模组",
+          "pros": "对焦响应与封装洁净度一致性良好，近年在高端机型供货占比稳步提升",
+          "cons": "不同焦段镜头的具体分配随各代机型排产计划动态调整"
+        },
+        {
+          "id": "cam_foxconn",
+          "name": "富士康 / 夏普光学模组",
+          "codes": ["F0W"],
+          "tier": "A",
+          "role": "核心光学模组供应商",
+          "tech_diff": "结合光学精密制造与大规模自动化产线标定能力",
+          "pros": "供货稳定，完整符合原厂光学公差、色彩一致性与防抖测试标准",
+          "cons": "日常拍摄画质与同规格其他原厂模组保持同一出厂水准"
+        }
+      ]
+    },
+    "connectivity_17pro": {
+      "key": "connectivity",
+      "title": "蜂窝基带 & Wi-Fi/蓝牙无线芯片",
+      "detectable": true,
+      "detect_note": "可从 PLSQL (PLConfigAgent / PLBBAgent / PLWifiAgent) 与 ioreg 直接识别基带与无线芯片方案",
+      "match_slots": ["baseband_modem", "wireless_chip"],
+      "perceptibility": "medium",
+      "summary": "同一具体型号内部通常采用统一的基带与无线方案（非随机混供），但不同产品线之间存在方案区分：如旗舰 Pro 系列采用高通 5G 基带 + 自研无线芯片，而轻薄款 Air / e 系列采用自研 C 系列低功耗基带。",
+      "rational_advice": "高通基带方案侧重全球复杂频段、毫米波（特定地区）与弱网多载波吞吐；自研 C 系列基带与 N1 无线芯片则侧重与主芯片深度电源协同以优化待机与日常续航。",
+      "suppliers": [
+        {
+          "id": "bb_qcom",
+          "name": "Qualcomm Snapdragon 5G 基带",
+          "codes": ["qualcomm", "BBMav"],
+          "match_slot": "baseband_modem",
+          "tier": "S",
+          "role": "Pro 等主力系列统一标配方案",
+          "tech_diff": "成熟多载波聚合、AI 辅助天线调谐与全球多频段射频前端配套",
+          "pros": "高铁/地库等弱信号切换重连与 5G 峰值吞吐表现成熟稳定",
+          "cons": "弱信号高负载持续 5G 传输时射频功耗开销相对较高"
+        },
+        {
+          "id": "wifi_apple_n1",
+          "name": "Apple 自研 N1 无线芯片 (Centauri)",
+          "codes": ["centauri", "proxima"],
+          "match_slot": "wireless_chip",
+          "tier": "S",
+          "role": "新一代机型标配无线方案",
+          "tech_diff": "单芯片整合 Wi-Fi 7、Bluetooth 6 与 Thread 协议栈",
+          "pros": "与操作系统低功耗后台唤醒、热点及近场定位协同效率高",
+          "cons": "建议保持系统版本更新以获得针对不同品牌 Mesh 路由器的持续漫游优化"
+        },
+        {
+          "id": "wifi_broadcom",
+          "name": "Broadcom 博通无线芯片 (BCM438x)",
+          "codes": ["broadcom"],
+          "match_slot": "wireless_chip",
+          "tier": "A+",
+          "role": "iPhone 13 ~ 16 系列统一标配方案",
+          "tech_diff": "成熟商用 Wi-Fi 6 / 6E / 7 与蓝牙射频架构",
+          "pros": "跨年代企业级与家用路由器兼容性经过长期广泛验证",
+          "cons": "待机协同功耗架构属于上一代独立射频方案"
+        },
+        {
+          "id": "bb_apple_c1",
+          "name": "Apple 自研 5G 基带 (C1 / C1X 及后续系列)",
+          "codes": ["apple"],
+          "match_slot": "baseband_modem",
+          "tier": "A",
+          "role": "e 系列 / Air 等能效优先机型标配方案",
+          "tech_diff": "自研蜂窝基带与主 SoC 电源及调度策略深度联动",
+          "pros": "5G 日常待机与轻中度联网能效表现突出，有助于延长轻薄机身续航",
+          "cons": "按产品定位未配置部分地区毫米波 (mmWave) 频段硬件"
+        }
+      ]
+    }
+  },
+  "models": {
+    "iPhone19,2": {
+      "family": "iPhone 18 Pro / 18 Pro Max",
+      "aliases": ["iPhone19,3", "iPhone19,7"],
+      "release_year": 2026,
+      "headline": "A20 Pro (2nm) · 12GB LPDDR5X · 6.3\"/6.9\" 120Hz LTPO OLED · 自研无线 + 5G 基带",
+      "specs": {
+        "display": "6.3\" (Pro) / 6.9\" (Pro Max) ProMotion 120Hz LTPO OLED（三星显示 / LG Display 供应）",
+        "ram": "12GB LPDDR5X-9600（三星 / SK 海力士 / 美光协同供应）",
+        "nand": "256GB / 512GB / 1TB / 2TB NVMe（自研 ANS 主控 + 一线 3D NAND 颗粒）",
+        "battery": "高能量密度电池模组（德赛 / 欣旺达 / 新普 / 华普等原厂认证封装）",
+        "camera": "三 48MP 后置影像系统 + 高像素前摄（Sony CMOS + LG Innotek / 高伟 / 富士康模组）",
+        "connectivity": "5G 蜂窝基带 + 自研 Wi-Fi 7 / Bluetooth 6 / Thread 无线芯片"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone19,4": {
+      "family": "iPhone Duo",
+      "release_year": 2026,
+      "headline": "A20 Pro (2nm) · 12GB LPDDR5X · 7.6\" 折叠 ProMotion LTPO OLED · 超薄高密度双电芯架构",
+      "specs": {
+        "display": "7.6\" 柔性折叠 ProMotion 120Hz LTPO OLED",
+        "ram": "12GB LPDDR5X-9600（三星 / SK 海力士 / 美光）",
+        "nand": "256GB / 512GB / 1TB / 2TB NVMe",
+        "battery": "超薄高硅高密度电池模组（原厂认证一线封装）",
+        "camera": "多焦段 48MP 超薄光学模组（Sony CMOS + 一线精密模组厂封装）",
+        "connectivity": "高能效 5G 基带 + 自研 Wi-Fi 7 / Bluetooth 6 / Thread 无线芯片"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone18,5": {
+      "family": "iPhone 17e",
+      "release_year": 2026,
+      "headline": "A19 · 8GB LPDDR5X · 6.1\" Super Retina XDR OLED · 自研低功耗 5G 基带",
+      "specs": {
+        "display": "6.1\" Super Retina XDR OLED（三星 / LG / 京东方多厂协同供应）",
+        "ram": "8GB LPDDR5X（SK 海力士 / 三星 / 美光）",
+        "nand": "256GB / 512GB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "高密度长续航电池模组（德赛 / 欣旺达 / 新普 / 华普）",
+        "camera": "48MP 融合主摄 + 原深感前摄",
+        "connectivity": "自研 C 系列低功耗 5G 基带 + Wi-Fi / 蓝牙无线芯片"
+      },
+      "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone18,1": {
+      "family": "iPhone 17 Pro",
+      "release_year": 2025,
+      "headline": "A19 Pro (N3P) · 12GB LPDDR5X · 6.3\" 120Hz LTPO (M14) · VC 均热板 · Apple N1 + 高通 X80",
+      "specs": {
+        "display": "6.3\" ProMotion 120Hz LTPO OLED（M14 发光材料，最高 3000 nits，抗反射涂层）",
+        "ram": "12GB LPDDR5X PoP（三星 / SK 海力士 / 美光三家协同供应）",
+        "nand": "256GB / 512GB / 1TB NVMe（Apple ANS3 主控 + 铠侠 / 海力士 / 西数 / 三星颗粒）",
+        "battery": "约 3945–3988 mAh 金属保护壳体结构（德赛 F5D / 欣旺达 F8Y / 新普 C3F / 华普 F9G + ATL/冠宇电芯）",
+        "camera": "三 48MP 后置（主摄 + 超广角 + 潜望长焦）+ 18MP 前摄（Sony CMOS + LG Innotek / 高伟 / 富士康模组）",
+        "connectivity": "Qualcomm Snapdragon X80 5G 基带 + Apple 自研 N1 (Centauri) Wi-Fi 7 / BT 6 / Thread"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone18,2": {
+      "family": "iPhone 17 Pro Max",
+      "release_year": 2025,
+      "headline": "A19 Pro (N3P) · 12GB LPDDR5X · 6.9\" 120Hz LTPO (M14) · VC 均热板 · Apple N1 + 高通 X80",
+      "specs": {
+        "display": "6.9\" ProMotion 120Hz LTPO OLED（M14 发光材料，三星显示与 LG Display 协同供应）",
+        "ram": "12GB LPDDR5X PoP（三星 / SK 海力士 / 美光协同供应）",
+        "nand": "256GB / 512GB / 1TB / 2TB NVMe（Apple ANS3 主控 + 铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "约 4800–5000 mAh 金属保护结构（德赛 / 欣旺达 / 新普 / 华普）",
+        "camera": "三 48MP 后置 + 18MP 前摄（Sony CMOS + LG Innotek / 高伟 / 富士康模组）",
+        "connectivity": "Qualcomm Snapdragon X80 5G + Apple 自研 N1 (Centauri)"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone18,3": {
+      "family": "iPhone 17",
+      "release_year": 2025,
+      "headline": "A19 · 8GB LPDDR5X · 6.3\" 120Hz LTPO OLED · Apple N1 + 高通基带",
+      "specs": {
+        "display": "6.3\" 120Hz LTPO OLED（三星 / LG / 京东方协同供应）",
+        "ram": "8GB LPDDR5X PoP（SK 海力士 / 三星 / 美光协同供应）",
+        "nand": "256GB / 512GB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "约 3692 mAh（德赛 / 欣旺达 / 新普 / 华普）",
+        "camera": "48MP 双摄 + 18MP 前摄（Sony CMOS + 高伟 / LG Innotek / 富士康）",
+        "connectivity": "Qualcomm 5G 基带 + Apple 自研 N1 (Centauri)"
+      },
+      "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone18,4": {
+      "family": "iPhone 17 Air",
+      "release_year": 2025,
+      "headline": "A19 Pro · 12GB LPDDR5X · 超薄钛金属 · Apple 自研 C1X 基带 + N1 无线芯片",
+      "specs": {
+        "display": "6.5\" 120Hz LTPO OLED（三星显示与 LG Display 协同供应）",
+        "ram": "12GB LPDDR5X PoP（SK 海力士 / 三星 / 美光）",
+        "nand": "256GB / 512GB / 1TB NVMe",
+        "battery": "超薄高密度钢壳电池约 3149 mAh（德赛 / 欣旺达 / 新普 + 高硅电芯）",
+        "camera": "单 48MP 主摄 + 18MP 前摄",
+        "connectivity": "Apple 自研 C1X 5G 基带（能效优先）+ Apple 自研 N1 Wi-Fi 7"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone17,1": {
+      "family": "iPhone 16 Pro / 16 Pro Max",
+      "aliases": ["iPhone17,2"],
+      "release_year": 2024,
+      "headline": "A18 Pro · 8GB LPDDR5X · 6.3\"/6.9\" M14 LTPO · 钢壳电池(16 Pro) · 博通 Wi-Fi 7 + 高通 X71",
+      "specs": {
+        "display": "6.3\"/6.9\" 120Hz LTPO OLED（M14 材料，三星 G9N/G9Q/G9P + LG GVC/GH3）",
+        "ram": "8GB LPDDR5X（SK 海力士 / 美光 / 三星）",
+        "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "3582 mAh 钢壳(Pro) / 4685 mAh 软包(Pro Max)（德赛 / 欣旺达 / 新普 / 华普）",
+        "camera": "48MP 主摄 + 48MP 超广角 + 12MP 5x 潜望长焦（LG Innotek / 高伟 / 富士康）",
+        "connectivity": "Qualcomm Snapdragon X71 5G + Broadcom Wi-Fi 7"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone17,3": {
+      "family": "iPhone 16 / 16 Plus / 16e",
+      "aliases": ["iPhone17,4", "iPhone17,5"],
+      "release_year": 2024,
+      "headline": "A18 · 8GB LPDDR5X · 60Hz OLED · 16e 搭载 Apple 自研 C1 基带",
+      "specs": {
+        "display": "6.1\"/6.7\" 60Hz OLED（三星 / LG / 京东方协同供应）",
+        "ram": "8GB LPDDR5X（SK 海力士 / 美光 / 三星）",
+        "nand": "128GB / 256GB / 512GB NVMe",
+        "battery": "3561 / 4674 / 4005 mAh（德赛 / 欣旺达 / 新普 / 华普）",
+        "camera": "48MP 主摄（16/Plus 配 12MP 超广角）",
+        "connectivity": "16/Plus 为高通 X71 + 博通 Wi-Fi 7；16e 为 Apple 自研 C1 5G 基带"
+      },
+      "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone16,1": {
+      "family": "iPhone 15 Pro / 15 Pro Max",
+      "aliases": ["iPhone16,2"],
+      "release_year": 2023,
+      "headline": "A17 Pro (N3B) · 8GB LPDDR5 · 钛金属 · 博通 Wi-Fi 6E + 高通 X70",
+      "specs": {
+        "display": "6.1\"/6.7\" 120Hz LTPO OLED（三星 G9N/G9Q/G9P + LG GVC/GH3）",
+        "ram": "8GB LPDDR5（SK 海力士 / 美光 / 三星）",
+        "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "3274 / 4422 mAh（德赛 F5D / 欣旺达 F8Y / 新普 / 华普 F9G）",
+        "camera": "48MP 主摄 + 12MP 超广角 + 长焦（Pro Max 配 5x 潜望长焦）",
+        "connectivity": "Qualcomm Snapdragon X70 5G + Broadcom Wi-Fi 6E"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone15,4": {
+      "family": "iPhone 15 / 15 Plus",
+      "aliases": ["iPhone15,5"],
+      "release_year": 2023,
+      "headline": "A16 Bionic · 6GB LPDDR5 · 灵动岛 60Hz OLED · 高通 X70 · 博通 Wi-Fi 6",
+      "specs": {
+        "display": "6.1\"/6.7\" 60Hz OLED（三星 / LG / 京东方协同供应）",
+        "ram": "6GB LPDDR5（美光 / SK 海力士 / 三星）",
+        "nand": "128GB~512GB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "3349 / 4383 mAh（德赛 / 欣旺达 / 新普）",
+        "camera": "48MP 主摄 + 12MP 超广角（Sony 传感器 + LG Innotek / 高伟 / 富士康）",
+        "connectivity": "Qualcomm Snapdragon X70 5G + Broadcom Wi-Fi 6"
+      },
+      "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone15,2": {
+      "family": "iPhone 14 Pro / 14 Pro Max",
+      "aliases": ["iPhone15,3"],
+      "release_year": 2022,
+      "headline": "A16 Bionic · 6GB LPDDR5 · 6.1\"/6.7\" 120Hz LTPO OLED · 高通 X65 · 博通 Wi-Fi 6",
+      "specs": {
+        "display": "6.1\"/6.7\" ProMotion 120Hz LTPO OLED（三星显示 / LG Display 供应）",
+        "ram": "6GB LPDDR5（三星 / SK 海力士 / 美光）",
+        "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "3200 / 4323 mAh（德赛 / 欣旺达 / 新普）",
+        "camera": "48MP 主摄 + 12MP 超广角 + 12MP 3x 长焦（Sony 传感器 + LG Innotek / 高伟 / 富士康）",
+        "connectivity": "Qualcomm Snapdragon X65 5G + Broadcom Wi-Fi 6"
+      },
+      "blueprints": ["display_pro_ltpo", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone14,7": {
+      "family": "iPhone 14 / 14 Plus",
+      "aliases": ["iPhone14,8"],
+      "release_year": 2022,
+      "headline": "A15 Bionic (满血 5 核 GPU) · 6GB LPDDR4X · 高通 X65 · 博通 Wi-Fi 6",
+      "specs": {
+        "display": "6.1\"/6.7\" 60Hz OLED（三星 / LG / 京东方协同供应）",
+        "ram": "6GB LPDDR4X（SK 海力士 / 美光 / 三星）",
+        "nand": "128GB~512GB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "3279 / 4325 mAh（德赛 / 欣旺达 / 新普）",
+        "camera": "12MP 双摄系统（Sony 传感器 + LG Innotek / 高伟 / 富士康）",
+        "connectivity": "Qualcomm Snapdragon X65 5G + Broadcom Wi-Fi 6"
+      },
+      "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    },
+    "iPhone14,2": {
+      "family": "iPhone 13 系列 (A15)",
+      "aliases": ["iPhone14,3", "iPhone14,4", "iPhone14,5"],
+      "release_year": 2021,
+      "headline": "A15 Bionic · 4GB/6GB LPDDR4X · 高通 X60 · 博通 Wi-Fi 6",
+      "specs": {
+        "display": "13 Pro 系列为三星/LG 120Hz LTPO；13/13 mini 为三星/LG/京东方 60Hz OLED",
+        "ram": "4GB (13/13 mini) / 6GB (13 Pro/Pro Max) LPDDR4X（SK 海力士 / 美光 / 三星）",
+        "nand": "128GB~1TB NVMe（铠侠 / 海力士 / 西数 / 三星）",
+        "battery": "2406~4352 mAh（德赛 / 欣旺达 / 新普）",
+        "camera": "12MP 影像系统（Sony 传感器 + LG Innotek / 高伟 / 夏普）",
+        "connectivity": "Qualcomm Snapdragon X60 5G + Broadcom Wi-Fi 6"
+      },
+      "blueprints": ["display_std_oled", "battery_pack_cell", "ram_lpddr5x", "nand_flash", "camera_pro", "connectivity_17pro"]
+    }
+  }
+}
