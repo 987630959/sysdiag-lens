@@ -67,11 +67,11 @@
 1. **触发抓取**：同时按住 **音量加 + 音量减 + 侧边电源键** 约 1–1.5 秒后松开（会感受到一次轻微震动，表示系统已开始后台打包）。
 2. **等待生成**：保持设备正常亮屏或待机等待约 **2–5 分钟**，让系统完成压缩。
 3. **找到文件**：打开 **设置 → 隐私与安全性 → 分析与改进 → 分析数据**。
-4. **导出到电脑**：在列表顶部找到最新生成的 `sysdiagnose_YYYY.MM.DD_...tar.gz` 文件，点开后点击右上角 **分享**，通过 **隔空投送 (AirDrop)** 发送到 Mac，放入本项目的 `inbox/` 目录即可。
+4. **导出到电脑**：在列表顶部找到最新生成的 `sysdiagnose_YYYY.MM.DD_...tar.gz` 文件，点开后点击右上角 **分享**，通过 **隔空投送 (AirDrop)** 发送到 Mac（Windows 用户可通过数据线、iCloud 云盘或文件传输工具传到电脑），放入本项目的 `inbox/` 目录即可。
 
 ### iPhone / iPad 导出日常轻量 `.ips` 日志（可选，仅日常追踪电池/崩溃）
 1. 打开 **设置 → 隐私与安全性 → 分析与改进 → 分析数据**。
-2. 找到最新的 `Analytics-YYYY-MM-DD-....ips.ca.synced` 或某个 App 崩溃 `.ips` 文件，隔空投送至 Mac 并放入 `inbox/`。
+2. 找到最新的 `Analytics-YYYY-MM-DD-....ips.ca.synced` 或某个 App 崩溃 `.ips` 文件，发送到电脑并放入 `inbox/`。
 
 ### Mac 导出 `sysdiagnose`
 1. **快捷键方式**：同时按下 **`Command + Option + Control + Shift + .`（句点键）**，屏幕闪烁一次后等待 2–5 分钟，Finder 会自动弹出 `/private/var/tmp/` 目录并选中生成的 `sysdiagnose_*.tar.gz`。
@@ -79,28 +79,45 @@
 
 ### Apple Watch 导出 `sysdiagnose`
 1. 同时按住 Apple Watch 的 **数码表冠 + 侧边按钮** 约 1–1.5 秒松开；或直接触发已配对 iPhone 的 `sysdiagnose`（通常会自动附带已配对手表的配置与协同日志）。
-2. 等待约 5–10 分钟后，在已配对 iPhone 的 **设置 → 隐私与安全性 → 分析与改进 → 分析数据** 中找到对应的 Watch `sysdiagnose_*.tar.gz` 并隔空投送至 Mac。
+2. 等待约 5–10 分钟后，在已配对 iPhone 的 **设置 → 隐私与安全性 → 分析与改进 → 分析数据** 中找到对应的 Watch `sysdiagnose_*.tar.gz` 并发送到电脑。
 
 ---
 
 ## 快速开始（命令行）
 
-需要 **Python 3.11+**（零第三方依赖，无需额外安装依赖包）：
+需要 **Python 3.11+**（零第三方依赖，无需 `pip install` 任何第三方包）：
+
+#### 方式 A：克隆仓库零安装直接运行（推荐，方便 AI 助手协作与本地管理）
 
 ```bash
-# 方式 A：克隆仓库零安装直接运行（推荐，方便 AI 助手协作与本地管理）
 git clone https://github.com/987630959/sysdiag-lens.git
 cd sysdiag-lens
+```
 
-# 将导出的 sysdiagnose_*.tar.gz 或 .ips 放入 inbox/ 后一键归档并分析
-./sysdiag-lens ingest --analyze
+- **macOS / Linux（终端）**：
+  ```bash
+  # 1) 将导出的 sysdiagnose_*.tar.gz 或 .ips 放入 inbox/ 后一键归档并分析
+  ./sysdiag-lens ingest --analyze
 
-# 或者直接指定文件路径归档并分析（加 --copy 可保留原文件不移动；Windows 可用 python sysdiag-lens ...）
-./sysdiag-lens ingest /path/to/sysdiagnose_xxx.tar.gz --analyze
+  # 2) 或直接指定文件路径归档并分析（加 --copy 可保留原文件不移动）
+  ./sysdiag-lens ingest "/path/to/sysdiagnose_xxx.tar.gz" --copy --analyze
+  ```
 
-# 方式 B（可选）：通过 pipx / pip 全局安装命令行工具（默认工作目录位于 ~/.sysdiag-lens）
+- **Windows（PowerShell / CMD）**（在命令前加 `python` 即可直接运行）：
+  ```powershell
+  # 1) 将导出的 sysdiagnose_*.tar.gz 或 .ips 放入 inbox\ 后一键归档并分析
+  python sysdiag-lens ingest --analyze
+
+  # 2) 或直接指定文件路径归档并分析（加 --copy 可保留原文件不移动）
+  python sysdiag-lens ingest "C:\Users\你的用户名\Downloads\sysdiagnose_xxx.tar.gz" --copy --analyze
+  ```
+
+#### 方式 B（可选）：通过 `pipx` / `pip` 全局安装命令行工具
+安装后在 macOS / Linux / Windows 下均可直接运行 `sysdiag-lens`（默认工作目录位于 `~/.sysdiag-lens`）：
+
+```bash
 pipx install git+https://github.com/987630959/sysdiag-lens.git
-sysdiag-lens ingest /path/to/sysdiagnose_xxx.tar.gz --copy --analyze
+sysdiag-lens ingest "/path/to/sysdiagnose_xxx.tar.gz" --copy --analyze
 ```
 
 分析完成后，在 `reports/snapshots/<序列号>/<快照ID>/` 下会生成：
@@ -111,6 +128,8 @@ sysdiag-lens ingest /path/to/sysdiagnose_xxx.tar.gz --copy --analyze
 同时自动更新单设备历史趋势 `reports/trends/<序列号>/` 与多设备总览 `reports/fleet/fleet_dashboard.html`。
 
 ### 常用命令速查
+
+> 💡 **Windows 用户提示**：在 PowerShell 或 CMD 中未全局安装时，只需把下方命令开头的 `./sysdiag-lens` 替换为 **`python sysdiag-lens`** 即可（例如 `python sysdiag-lens devices`）。
 
 ```bash
 # 为设备序列号设置便于查找的备注名（后续各子命令均支持直接传序列号或备注名！）
@@ -127,7 +146,7 @@ sysdiag-lens ingest /path/to/sysdiagnose_xxx.tar.gz --copy --analyze
 ./sysdiag-lens compare <快照A> <快照B>
 ./sysdiag-lens fleet
 
-# 按需解压 system_logs.logarchive 并调用 macOS 原生 log show 深度排障
+# 按需解压 system_logs.logarchive 并调用 macOS 原生 log show 深度排障（仅 macOS 支持）
 ./sysdiag-lens logs <序列号、备注名或快照ID> --preset thermal --last 2h
 
 # 清空 data/extracted/ 临时解压缓存释放硬盘空间（不影响原始包与已入库数据）
