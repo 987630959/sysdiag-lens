@@ -3,20 +3,17 @@ from __future__ import annotations
 
 import argparse
 import json
-import lzma
 import shutil
 import sys
-import tarfile
-import zlib
 from pathlib import Path
 from typing import Any
 
-ARCHIVE_CORRUPT_ERRORS = (tarfile.TarError, EOFError, zlib.error, lzma.LZMAError)
-
 from sysdiag_lens.analyzers.engine import analyze_snapshot
 from sysdiag_lens.config_loader import KnowledgeBase, LocalDeviceRegistry, ProjectPaths
-from sysdiag_lens.ingest.archive_reader import SnapshotReader
+from sysdiag_lens.ingest.archive_reader import ARCHIVE_STREAM_ERRORS, SnapshotReader
 from sysdiag_lens.ingest.importer import discover_archived_snapshots, ingest_path
+
+ARCHIVE_CORRUPT_ERRORS = ARCHIVE_STREAM_ERRORS
 from sysdiag_lens.models import AnalysisResult
 from sysdiag_lens.parsers.unified_log import PRESET_PREDICATES, query_unified_logs
 from sysdiag_lens.reporting.html_dashboard import render_fleet_html, render_snapshot_html
@@ -122,9 +119,16 @@ def _cmd_ingest(args: argparse.Namespace, paths: ProjectPaths, kb: KnowledgeBase
             print(f"\n→ 正在分析：{dev.display_name} / {snap.snapshot_id} ...")
             try:
                 res = analyze_snapshot(dev, snap, archive_p, paths, kb, wh, reg, keep_extracted=not args.no_keep_extracted)
-            except (*ARCHIVE_CORRUPT_ERRORS, OSError) as exc:
+            except ARCHIVE_CORRUPT_ERRORS as exc:
                 print(
-                    f"  [错误] 解压或读取快照失败（压缩包可能已截断或损坏）：{archive_p.name} ({type(exc).__name__}: {exc})",
+                    f"  [错误] 压缩包损坏或已截断，无法解压：{archive_p.name} ({type(exc).__name__}: {exc})",
+                    file=sys.stderr,
+                )
+                had_error = True
+                continue
+            except OSError as exc:
+                print(
+                    f"  [错误] 本地文件系统读写或解压路径失败：{archive_p.name} ({type(exc).__name__}: {exc})",
                     file=sys.stderr,
                 )
                 had_error = True
@@ -171,9 +175,16 @@ def _cmd_analyze(args: argparse.Namespace, paths: ProjectPaths, kb: KnowledgeBas
         print(f"→ 正在分析：{dev.display_name} / {snap.snapshot_id} ...")
         try:
             res = analyze_snapshot(dev, snap, archive_p, paths, kb, wh, reg, keep_extracted=not args.no_keep_extracted)
-        except (*ARCHIVE_CORRUPT_ERRORS, OSError) as exc:
+        except ARCHIVE_CORRUPT_ERRORS as exc:
             print(
-                f"  [错误] 解压或读取快照失败（压缩包可能已截断或损坏）：{archive_p.name} ({type(exc).__name__}: {exc})",
+                f"  [错误] 压缩包损坏或已截断，无法解压：{archive_p.name} ({type(exc).__name__}: {exc})",
+                file=sys.stderr,
+            )
+            had_error = True
+            continue
+        except OSError as exc:
+            print(
+                f"  [错误] 本地文件系统读写或解压路径失败：{archive_p.name} ({type(exc).__name__}: {exc})",
                 file=sys.stderr,
             )
             had_error = True

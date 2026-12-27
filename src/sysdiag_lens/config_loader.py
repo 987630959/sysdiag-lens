@@ -381,9 +381,15 @@ class LocalDeviceRegistry:
                     os.rmdir(existing)
         elif existing.is_file() and existing.name.endswith(".link.json"):
             existing.unlink()
+        elif existing.is_dir():
+            # Remove any empty directory left over from a failed CreateJunction attempt (os.rmdir never deletes non-empty dirs)
+            try:
+                os.rmdir(existing)
+            except OSError:
+                pass
 
-    @staticmethod
-    def _create_by_name_link(link_path: Path, dev_dir: Path, rel_dir: str, serial: str) -> None:
+    @classmethod
+    def _create_by_name_link(cls, link_path: Path, dev_dir: Path, rel_dir: str, serial: str) -> None:
         rel_target = os.path.relpath(dev_dir, link_path.parent)
         try:
             link_path.symlink_to(rel_target, target_is_directory=True)
@@ -397,7 +403,13 @@ class LocalDeviceRegistry:
                 _winapi.CreateJunction(str(dev_dir.resolve()), str(link_path))
                 return
             except Exception:
-                pass
+                # _winapi.CreateJunction creates dst directory before setting reparse point;
+                # remove the empty directory if setting the junction reparse point failed.
+                try:
+                    if not cls._is_link_or_junction(link_path) and link_path.is_dir():
+                        os.rmdir(link_path)
+                except OSError:
+                    pass
         pointer_path = link_path.parent / f"{link_path.name}.link.json"
         pointer_path.write_text(
             json.dumps({"serial": serial, "target": rel_dir}, ensure_ascii=False, indent=2) + "\n",

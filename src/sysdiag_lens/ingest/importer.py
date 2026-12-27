@@ -101,6 +101,10 @@ def ingest_path(
         if existing_dir is not None:
             mf = json.loads((existing_dir / "manifest.json").read_text(encoding="utf-8"))
             dev = DeviceIdentity(**{k: v for k, v in mf["device"].items() if k != "display_name"})
+            if alias is not None or note is not None:
+                reg_entry = registry.set_alias(dev.serial, alias=alias, note=note)
+                dev.alias = reg_entry.get("alias", dev.alias)
+                dev.note = reg_entry.get("note", dev.note)
             snap = SnapshotMeta(**mf["snapshot"])
             return dev, snap, True
 

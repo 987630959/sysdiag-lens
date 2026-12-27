@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from sysdiag_lens.ingest.archive_reader import SnapshotReader
+from sysdiag_lens.ingest.archive_reader import SnapshotReader, is_macos_metadata_artifact
 
 
 def _read_csv_from_tgz(tgz_path: Path) -> list[dict[str, str]]:
@@ -17,7 +17,7 @@ def _read_csv_from_tgz(tgz_path: Path) -> list[dict[str, str]]:
     try:
         with tarfile.open(tgz_path, "r:gz") as tf:
             for m in tf.getmembers():
-                if m.isfile():
+                if m.isfile() and not is_macos_metadata_artifact(m.name):
                     f = tf.extractfile(m)
                     if f is not None:
                         text = f.read(16 * 1024 * 1024).decode("utf-8", errors="replace")

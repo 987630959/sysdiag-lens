@@ -1,11 +1,15 @@
 """Unified lazy archive/directory/IPS reader with selective extraction caching."""
 from __future__ import annotations
 
+import gzip
 import json
+import lzma
 import os
 import plistlib
+import re
 import shutil
 import tarfile
+import zlib
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -72,23 +76,50 @@ DEFAULT_EXTRACT_TOP_FILES = {
 }
 
 TAR_ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tbz2", ".tar")
+COMPRESSED_FALLBACK_SUFFIXES = (".gz", ".xz", ".bz2")
+
+ARCHIVE_STREAM_ERRORS = (tarfile.TarError, EOFError, zlib.error, gzip.BadGzipFile, lzma.LZMAError)
 
 MAX_EXTRACT_MEMBER_BYTES = 512 * 1024 * 1024  # 512 MB safety cap per member against tar bombs
 
+_WIN_ILLEGAL_CHARS_RE = re.compile(r'[<>:"|?*\x00-\x1f]')
+_WIN_RESERVED_NAME_RE = re.compile(r"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[0-9¹²³]|LPT[0-9¹²³])$", re.I)
+
 
 def is_tar_archive_name(name: str) -> bool:
-    return name.lower().endswith(TAR_ARCHIVE_SUFFIXES)
+    low = name.lower()
+    if low.endswith(TAR_ARCHIVE_SUFFIXES):
+        return True
+    # Handle sysdiagnose_*.tar.gz filenames truncated by WeChat/transfer tools into sysdiagnose_*.gz
+    if low.startswith("sysdiagnose") and low.endswith(COMPRESSED_FALLBACK_SUFFIXES) and ".ips" not in low:
+        return True
+    return False
 
 
 def _tar_stream_mode(path: Path) -> str:
     low = path.name.lower()
-    if low.endswith((".tar.gz", ".tgz")):
+    if low.endswith((".tar.gz", ".tgz", ".gz")):
         return "r|gz"
-    if low.endswith((".tar.xz", ".txz")):
+    if low.endswith((".tar.xz", ".txz", ".xz")):
         return "r|xz"
-    if low.endswith((".tar.bz2", ".tbz2")):
+    if low.endswith((".tar.bz2", ".tbz2", ".bz2")):
         return "r|bz2"
     return "r|"
+
+
+def is_tar_archive_path(path: Path) -> bool:
+    """Detect whether path is a tar archive, including renamed/truncated .gz/.xz/.bz2 tarballs."""
+    name = path.name
+    if is_tar_archive_name(name):
+        return True
+    low = name.lower()
+    if low.endswith(COMPRESSED_FALLBACK_SUFFIXES) and ".ips" not in low and path.is_file():
+        try:
+            with tarfile.open(path, _tar_stream_mode(path)) as tf:
+                return tf.next() is not None
+        except (*ARCHIVE_STREAM_ERRORS, OSError):
+            return False
+    return False
 
 
 def is_macos_metadata_artifact(rel_path: str) -> bool:
@@ -103,14 +134,54 @@ def is_macos_metadata_artifact(rel_path: str) -> bool:
     return False
 
 
-def _strip_root(member_name: str) -> str:
-    """Strip the leading archive root folder (e.g. sysdiagnose_.../foo -> foo)."""
+def sanitize_rel_path_for_fs(rel_path: str, *, force_windows: bool = False) -> str:
+    """Sanitize archive-internal POSIX paths (e.g. colons in WiFi timestamps) for Windows NTFS/Win32."""
+    if not rel_path or (os.name != "nt" and not force_windows):
+        return rel_path
+    out_parts: list[str] = []
+    for seg in rel_path.replace("\\", "/").split("/"):
+        if not seg:
+            continue
+        if seg in (".", ".."):
+            out_parts.append(seg)
+            continue
+        cleaned = _WIN_ILLEGAL_CHARS_RE.sub("_", seg).rstrip(" .")
+        if not cleaned:
+            cleaned = "_"
+        stem = cleaned.split(".", 1)[0]
+        if _WIN_RESERVED_NAME_RE.match(stem):
+            cleaned = f"_{cleaned}"
+        out_parts.append(cleaned)
+    return "/".join(out_parts)
+
+
+def _win_io_path(path: Path) -> Path:
+    """Add extended-length \\\\?\\ prefix on Windows when path approaches 260-char MAX_PATH."""
+    if os.name != "nt":
+        return path
+    s = str(path)
+    if len(s) >= 240 and not s.startswith("\\\\?\\"):
+        if s.startswith("\\\\"):
+            return Path("\\\\?\\UNC\\" + s[2:])
+        return Path("\\\\?\\" + s)
+    return path
+
+
+def _split_archive_root(member_name: str) -> tuple[str, str]:
+    """Split (top_sysdiagnose_folder, inner_rel_path) from a tar member name."""
     normalized = member_name.replace("\\", "/")
     clean = normalized.lstrip("./")
     parts = clean.split("/", 1)
     if len(parts) == 2 and parts[0].startswith("sysdiagnose_"):
-        return parts[1].lstrip("/")
-    return clean
+        return parts[0], parts[1].lstrip("/")
+    if len(parts) == 1 and parts[0].startswith("sysdiagnose_"):
+        return parts[0], ""
+    return "", clean
+
+
+def _strip_root(member_name: str) -> str:
+    """Strip the leading archive root folder (e.g. sysdiagnose_.../foo -> foo)."""
+    return _split_archive_root(member_name)[1]
 
 
 def _should_extract_default(rel_path: str) -> bool:
@@ -129,29 +200,78 @@ def _safe_extract_member(
     dest_path: Path,
     cache_root: Path,
     max_bytes: int = MAX_EXTRACT_MEMBER_BYTES,
-) -> None:
-    """Safely extract a single regular file from tar with strict path containment and size cap."""
+    skipped_errors: list[str] | None = None,
+) -> bool:
+    """
+    Safely extract a single regular file from tar with strict path containment and size cap.
+    Stream/decompression errors propagate so corrupt archives fail fast; local destination
+    filesystem OSErrors on a single member are recorded and skipped when skipped_errors is given.
+    """
     if not member.isfile():
-        return
+        return False
     resolved_dest = dest_path.resolve()
     if not resolved_dest.is_relative_to(cache_root) or resolved_dest == cache_root:
-        return
+        return False
     if member.size > max_bytes:
-        return
-    resolved_dest.parent.mkdir(parents=True, exist_ok=True)
+        return False
+
     src = tf.extractfile(member)
     if src is None:
-        return
-    written = 0
-    with src, resolved_dest.open("wb") as dst:
-        while True:
-            chunk = src.read(1024 * 1024)
-            if not chunk:
-                break
-            written += len(chunk)
-            if written > max_bytes:
-                break
-            dst.write(chunk)
+        return False
+
+    dst = None
+    io_dest = _win_io_path(resolved_dest)
+    try:
+        with src:
+            try:
+                _win_io_path(resolved_dest.parent).mkdir(parents=True, exist_ok=True)
+                dst = io_dest.open("wb")
+            except OSError as exc:
+                if skipped_errors is not None:
+                    skipped_errors.append(f"{member.name}: {exc}")
+                    return False
+                raise
+
+            written = 0
+            write_failed_exc: OSError | None = None
+            try:
+                while True:
+                    # Read from tar stream outside OSError suppression so corrupt gzip/xz/tar raises
+                    chunk = src.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > max_bytes:
+                        break
+                    try:
+                        dst.write(chunk)
+                    except OSError as exc:
+                        if skipped_errors is not None:
+                            write_failed_exc = exc
+                            break
+                        raise
+            finally:
+                try:
+                    dst.close()
+                except OSError as exc:
+                    if skipped_errors is None:
+                        raise
+                    write_failed_exc = write_failed_exc or exc
+
+            if write_failed_exc is not None:
+                try:
+                    io_dest.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                skipped_errors.append(f"{member.name}: {write_failed_exc}")  # type: ignore[union-attr]
+                return False
+    except ARCHIVE_STREAM_ERRORS:
+        try:
+            io_dest.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return True
 
 
 class SnapshotReader:
@@ -161,6 +281,7 @@ class SnapshotReader:
         self.source_path = source_path.resolve()
         self.cache_dir = cache_dir.resolve() if cache_dir else None
         self.source_type = self._detect_type()
+        self.extraction_warnings: list[str] = []
         self._root_dir: Path | None = None
         if self.source_type == "sysdiagnose_dir":
             self._root_dir = self._resolve_dir_root(self.source_path)
@@ -169,7 +290,7 @@ class SnapshotReader:
         name = self.source_path.name.lower()
         if self.source_path.is_dir():
             return "sysdiagnose_dir"
-        if is_tar_archive_name(name):
+        if is_tar_archive_path(self.source_path):
             return "sysdiagnose_tar"
         if ".ips" in name or name.endswith(".json"):
             return "ips_file"
@@ -199,6 +320,7 @@ class SnapshotReader:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         cache_root = self.cache_dir.resolve()
         mode = _tar_stream_mode(self.source_path)
+        self.extraction_warnings.clear()
         with tarfile.open(self.source_path, mode) as tf:
             for member in tf:
                 if not member.isfile():
@@ -211,12 +333,18 @@ class SnapshotReader:
                 )
                 if not want:
                     continue
-                target = (cache_root / rel).resolve()
+                safe_rel = sanitize_rel_path_for_fs(rel)
+                if not safe_rel or ".." in Path(safe_rel).parts:
+                    continue
+                target = (cache_root / safe_rel).resolve()
                 if not target.is_relative_to(cache_root) or target == cache_root:
                     continue
-                if target.exists() and target.stat().st_size == member.size:
-                    continue
-                _safe_extract_member(tf, member, target, cache_root)
+                try:
+                    if target.exists() and target.stat().st_size == member.size:
+                        continue
+                except OSError:
+                    pass
+                _safe_extract_member(tf, member, target, cache_root, skipped_errors=self.extraction_warnings)
 
         marker.write_text("ok\n", encoding="utf-8")
         if include_logarchive:
@@ -247,7 +375,15 @@ class SnapshotReader:
         if root is None:
             return None
         p = root / rel_path
-        return p if p.exists() else None
+        if p.exists():
+            return p
+        if os.name == "nt":
+            san = sanitize_rel_path_for_fs(rel_path)
+            if san != rel_path:
+                p_san = root / san
+                if p_san.exists():
+                    return p_san
+        return None
 
     def glob(self, pattern: str) -> list[Path]:
         root = self.get_root()
@@ -327,12 +463,17 @@ def stream_read_tar_targets(
     """Fast single-pass streaming scan of a tar archive stopping early once targets or stop_when are satisfied."""
     results: dict[str, bytes] = {}
     remaining = set(target_suffixes)
+    max_mtime = 0
     mode = _tar_stream_mode(tar_path)
     with tarfile.open(tar_path, mode) as tf:
         for member in tf:
+            root_dir, rel = _split_archive_root(member.name)
+            if root_dir and "__tar_root_dir__" not in results:
+                results["__tar_root_dir__"] = root_dir.encode("utf-8")
+            if 946684800 < getattr(member, "mtime", 0) < 4102444800 and not is_macos_metadata_artifact(rel):
+                max_mtime = max(max_mtime, int(member.mtime))
             if not member.isfile():
                 continue
-            rel = _strip_root(member.name)
             if is_macos_metadata_artifact(rel):
                 continue
             matched_keys = [suf for suf in remaining if rel == suf or rel.endswith("/" + suf)]
@@ -346,4 +487,6 @@ def stream_read_tar_targets(
                     break
             if not remaining:
                 break
+    if max_mtime > 0:
+        results["__tar_mtime__"] = str(max_mtime).encode("ascii")
     return results

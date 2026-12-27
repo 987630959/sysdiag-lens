@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from sysdiag_lens.config_loader import KnowledgeBase
-from sysdiag_lens.ingest.archive_reader import is_tar_archive_name, stream_read_tar_targets
+from sysdiag_lens.ingest.archive_reader import is_tar_archive_path, stream_read_tar_targets
 from sysdiag_lens.models import DeviceIdentity
 
 SYSDIAG_NAME_FULL_RE = re.compile(
@@ -257,6 +257,22 @@ def parse_ips_metadata(ips_path: Path) -> tuple[dict[str, Any], str]:
     return info, captured_at
 
 
+def parse_timestamp_from_sysdiagnose_log(text: str) -> str:
+    """Extract capture timestamp from sysdiagnose.log when outer filename and folder name were stripped."""
+    if not text:
+        return ""
+    ts, _ = parse_timestamp_from_filename(text)
+    if ts:
+        return ts
+    m = re.search(
+        r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?)",
+        text,
+    )
+    if m:
+        return normalize_apple_timestamp(m.group(1))
+    return ""
+
+
 def detect_source(
     source_path: Path,
     kb: KnowledgeBase,
@@ -269,6 +285,7 @@ def detect_source(
     source_path = source_path.resolve()
     name = source_path.name
     captured_at, fn_hints = parse_timestamp_from_filename(name)
+    archive_hint_name = ""
     meta: dict[str, Any] = {}
     source_type = "unknown"
 
@@ -278,8 +295,20 @@ def detect_source(
         children = [c for c in source_path.iterdir() if c.is_dir() and c.name.startswith("sysdiagnose_")]
         if len(children) == 1 and not (source_path / "ioreg").exists() and not (source_path / "ioreg.txt").exists():
             root = children[0]
-            if not captured_at:
-                captured_at, fn_hints = parse_timestamp_from_filename(root.name)
+        archive_hint_name = root.name
+        inner_ts, inner_hints = parse_timestamp_from_filename(root.name)
+        if inner_ts and not captured_at:
+            captured_at = inner_ts
+        for hk, hv in inner_hints.items():
+            if hv and not fn_hints.get(hk):
+                fn_hints[hk] = hv
+        if not captured_at and (root / "sysdiagnose.log").is_file():
+            try:
+                captured_at = parse_timestamp_from_sysdiagnose_log(
+                    (root / "sysdiagnose.log").read_text(encoding="utf-8", errors="replace")[:32_768]
+                )
+            except OSError:
+                pass
         for p_rel in ("logs/SystemVersion/SystemVersion.plist", "SystemVersion.plist"):
             p = root / p_rel
             if p.exists():
@@ -317,7 +346,7 @@ def detect_source(
             except Exception:
                 pass
 
-    elif is_tar_archive_name(name):
+    elif is_tar_archive_path(source_path):
         source_type = "sysdiagnose_tar"
         targets = (
             "logs/SystemVersion/SystemVersion.plist",
@@ -329,9 +358,12 @@ def detect_source(
             "SPHardwareDataType.txt",
             "spx.txt",
             "logs/FDR/FDRDiagnosticReport.plist",
+            "sysdiagnose.log",
         )
 
         def _has_fast_identity(found: dict[str, bytes]) -> bool:
+            if not captured_at and "__tar_root_dir__" not in found and "sysdiagnose.log" not in found:
+                return False
             has_sv = "logs/SystemVersion/SystemVersion.plist" in found or "SystemVersion.plist" in found
             if not has_sv:
                 return False
@@ -348,6 +380,24 @@ def detect_source(
             return False
 
         blobs = stream_read_tar_targets(source_path, targets, stop_when=_has_fast_identity)
+        tar_root_name = blobs.get("__tar_root_dir__", b"").decode("utf-8", errors="replace")
+        if tar_root_name:
+            archive_hint_name = tar_root_name
+            inner_ts, inner_hints = parse_timestamp_from_filename(tar_root_name)
+            if inner_ts and not captured_at:
+                captured_at = inner_ts
+            for hk, hv in inner_hints.items():
+                if hv and not fn_hints.get(hk):
+                    fn_hints[hk] = hv
+        if not captured_at and "sysdiagnose.log" in blobs:
+            captured_at = parse_timestamp_from_sysdiagnose_log(
+                blobs["sysdiagnose.log"].decode("utf-8", errors="replace")[:32_768]
+            )
+        if not captured_at and "__tar_mtime__" in blobs:
+            try:
+                captured_at = datetime.datetime.fromtimestamp(int(blobs["__tar_mtime__"])).isoformat(timespec="seconds")
+            except (ValueError, OSError):
+                pass
         for sv_key in ("logs/SystemVersion/SystemVersion.plist", "SystemVersion.plist"):
             if sv_key in blobs:
                 try:
@@ -399,7 +449,11 @@ def detect_source(
     os_version = meta.get("os_version", "")
 
     model_entry = kb.lookup_device_model(model_id) if model_id else {}
-    platform = platform_override or model_entry.get("platform") or infer_platform(product_name, model_id, name)
+    platform = (
+        platform_override
+        or model_entry.get("platform")
+        or infer_platform(product_name, model_id, f"{name} {archive_hint_name}")
+    )
 
     raw_serial = (serial_override or meta.get("serial") or "").strip()
     cleaned_serial = re.sub(r"[^A-Za-z0-9_-]", "", raw_serial).strip("_-") if raw_serial else ""

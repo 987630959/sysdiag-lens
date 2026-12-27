@@ -355,6 +355,128 @@ class TestIngestAndWarehouse(unittest.TestCase):
         self.assertEqual(trend["components"][0]["raw_serial"], "F8Y_NEW_002")
         self.assertEqual(trend["accessories"][0]["firmware"], "9B47")
 
+    def test_windows_colons_truncated_gz_cli_oserror_and_junction_cleanup(self) -> None:
+        import contextlib
+        import io
+        import plistlib
+        import tarfile
+        import types
+        from unittest import mock
+        from sysdiag_lens.analyzers.engine import analyze_snapshot
+        from sysdiag_lens.cli import main
+        from sysdiag_lens.ingest.archive_reader import sanitize_rel_path_for_fs
+
+        # 1. Verify Windows path sanitizer handles colons, wildcards, trailing dots/spaces, and reserved names
+        self.assertEqual(
+            sanitize_rel_path_for_fs("WiFi/Entity_2026-12-25_13:19:47.595_Recovery.csv.tgz", force_windows=True),
+            "WiFi/Entity_2026-12-25_13_19_47.595_Recovery.csv.tgz",
+        )
+        self.assertEqual(
+            sanitize_rel_path_for_fs('errors/NUL.txt', force_windows=True),
+            "errors/_NUL.txt",
+        )
+        self.assertEqual(
+            sanitize_rel_path_for_fs('crashes_and_spins/bad<>:"|?*name. . ', force_windows=True),
+            "crashes_and_spins/bad_______name",
+        )
+
+        # 2. Build a nested WiFi Recovery.csv.tgz containing an AppleDouble ._Recovery.csv and real Recovery.csv
+        nested_buf = io.BytesIO()
+        with tarfile.open(fileobj=nested_buf, mode="w:gz") as ntf:
+            def add_nested(name: str, data: bytes) -> None:
+                ti = tarfile.TarInfo(name=name)
+                ti.size = len(data)
+                ntf.addfile(ti, io.BytesIO(data))
+
+            add_nested("._Recovery.csv", b"\x00\x05\x16\x07APPLEDOUBLE_BINARY_JUNK")
+            add_nested("Recovery.csv", b"recoveryReason,recoveryType\nBeaconLoss,Reassoc\n")
+        nested_tgz_bytes = nested_buf.getvalue()
+
+        # 3. Create a truncated/renamed .gz tarball (no .tar.gz suffix, no timestamp in outer filename)
+        #    with colon-timestamped WiFi files and AppleDouble ._* inside
+        trunc_gz = self.tmp / "wechat_truncated_iP.gz"
+        root_prefix = "sysdiagnose_2026.12.25_13-19-20+0800_iPhone-OS_iPhone_24C69"
+        sv_bytes = plistlib.dumps(
+            {"ProductName": "iPhone OS", "ProductVersion": "27.3", "ProductBuildVersion": "24C69"}
+        )
+        with tarfile.open(trunc_gz, "w:gz") as tf:
+            def add_member(rel_name: str, data: bytes) -> None:
+                ti = tarfile.TarInfo(name=f"{root_prefix}/{rel_name}")
+                ti.size = len(data)
+                tf.addfile(ti, io.BytesIO(data))
+
+            add_member("logs/SystemVersion/SystemVersion.plist", sv_bytes)
+            add_member(
+                "ioreg/IODeviceTree.txt",
+                b'"IOPlatformSerialNumber" = "TESTWINCOLON1"\n"model" = <"iPhone18,1">\n',
+            )
+            add_member("WiFi/._Entity_2026-12-25_13:19:47.595_WiFiStat.csv.tgz", b"\x00\x05\x16\x07JUNK")
+            add_member("WiFi/Entity_2026-12-25_13:19:47.595_Recovery.csv.tgz", nested_tgz_bytes)
+            add_member("errors/NUL.txt", b"non-critical error log\n")
+
+        dev, snap, existed = ingest_path(trunc_gz, self.paths, self.kb, self.reg, move=False)
+        self.assertFalse(existed)
+        self.assertEqual(dev.serial, "TESTWINCOLON1")
+        self.assertEqual(dev.platform, "iphone")
+        # Timestamp must be recovered from internal tar root directory, not file download mtime
+        self.assertEqual(snap.captured_at, "2026-12-25T13:19:20+08:00")
+        self.assertIn("2026-12-25_131920_iOS27.3_24C69", snap.snapshot_id)
+
+        archived_gz = self.paths.root / snap.raw_path / snap.archive_filename
+        res = analyze_snapshot(dev, snap, archived_gz, self.paths, self.kb, self.wh, self.reg, keep_extracted=True)
+        self.assertEqual(res.sections["network"]["wifi"]["recovery_total"], 1)
+
+        # 4. CLI must distinguish local filesystem OSError from corrupt archive errors
+        err_buf = io.StringIO()
+        out_buf = io.StringIO()
+        with (
+            mock.patch("sysdiag_lens.cli.analyze_snapshot", side_effect=OSError(22, "Invalid argument")),
+            contextlib.redirect_stdout(out_buf),
+            contextlib.redirect_stderr(err_buf),
+        ):
+            rc_err = main(["--root", str(self.tmp), "analyze", "TESTWINCOLON1"])
+        self.assertEqual(rc_err, 1)
+        self.assertIn("本地文件系统读写或解压路径失败", err_buf.getvalue())
+        self.assertNotIn("压缩包可能已截断或损坏", err_buf.getvalue())
+
+        # 5. Simulate _winapi.CreateJunction creating an empty dir then failing (e.g. on exFAT):
+        #    empty dir must be removed and replaced by .link.json
+        fake_winapi = types.SimpleNamespace()
+
+        def _failing_junction(src: str, dst: str) -> None:
+            Path(dst).mkdir(parents=True, exist_ok=True)
+            raise OSError(1, "Incorrect function (non-NTFS volume)")
+
+        fake_winapi.CreateJunction = _failing_junction
+        link_base = self.paths.by_name_dir / "exfat_test__TESTWINCOLON1"
+        dev_dir = self.paths.raw_dir / "iphone" / "TESTWINCOLON1"
+        with (
+            mock.patch("sysdiag_lens.config_loader.os.name", "nt"),
+            mock.patch.object(Path, "symlink_to", side_effect=OSError(1314, "Privilege not held")),
+            mock.patch.dict(sys.modules, {"_winapi": fake_winapi}),
+        ):
+            self.reg._create_by_name_link(link_base, dev_dir, "data/raw/iphone/TESTWINCOLON1", "TESTWINCOLON1")
+        self.assertFalse(link_base.exists())
+        self.assertTrue((self.paths.by_name_dir / "exfat_test__TESTWINCOLON1.link.json").is_file())
+
+        # 6. Single non-critical member OSError during extraction is skipped & logged without aborting snapshot
+        from sysdiag_lens.ingest.archive_reader import SnapshotReader
+
+        cache_tol = self.tmp / "cache_member_oserror"
+        orig_open = Path.open
+
+        def _flaky_open(path_self: Path, mode: str = "r", *args: object, **kwargs: object):  # type: ignore[no-untyped-def]
+            if "wb" in mode and "NUL.txt" in path_self.name:
+                raise OSError(22, "Simulated Windows filename/MAX_PATH failure on non-critical member")
+            return orig_open(path_self, mode, *args, **kwargs)  # type: ignore[arg-type]
+
+        reader_tol = SnapshotReader(trunc_gz, cache_dir=cache_tol)
+        with mock.patch.object(Path, "open", _flaky_open):
+            extracted_root = reader_tol.ensure_extracted()
+        self.assertIsNotNone(extracted_root)
+        self.assertEqual(len(reader_tol.extraction_warnings), 1)
+        self.assertTrue((cache_tol / "ioreg/IODeviceTree.txt").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
