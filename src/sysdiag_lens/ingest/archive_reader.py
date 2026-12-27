@@ -260,9 +260,9 @@ class SnapshotReader:
         checks: list[tuple[str, Iterable[str]]] = [
             ("hardware_ioreg", ["ioreg/IOService.txt", "ioreg/IODeviceTree.txt", "ioreg.txt"]),
             ("fdr_bom", ["logs/FDR/FDRDiagnosticReport.plist"]),
-            ("powerlog_plsql", [str(p.relative_to(root)) for p in root.glob("logs/powerlogs/*.PLSQL")]),
-            ("powerlog_epsql", [str(p.relative_to(root)) for p in root.glob("logs/powerlogs/*.EPSQL")]),
-            ("battery_bdc", [str(p.relative_to(root)) for p in list(root.glob("logs/BatteryBDC/*.csv"))[:1]]),
+            ("powerlog_plsql", [p.relative_to(root).as_posix() for p in root.glob("logs/powerlogs/*.PLSQL")]),
+            ("powerlog_epsql", [p.relative_to(root).as_posix() for p in root.glob("logs/powerlogs/*.EPSQL")]),
+            ("battery_bdc", [p.relative_to(root).as_posix() for p in list(root.glob("logs/BatteryBDC/*.csv"))[:1]]),
             ("battery_ui", ["logs/BatteryUIPlist/BatteryUISysdiagnose.plist"]),
             ("battery_health", ["logs/BatteryHealth/BatteryHealth.log"]),
             ("storage_disks", ["disks.txt", "apfs_stats.txt"]),
@@ -270,9 +270,9 @@ class SnapshotReader:
             ("memory_jetsam", ["vm_stat.txt", "jetsam_priority.csv"]),
             ("thermal_smc", ["smcDiagnose.txt", "logs/pmudiagnose/pmudiagnose.txt"]),
             ("crashes", ["crashes_and_spins", "summaries/crashes_and_spins.log"]),
-            ("wifi_stats", [str(p.relative_to(root)) for p in list(root.glob("WiFi/Entity_*.tgz"))[:1]]),
+            ("wifi_stats", [p.relative_to(root).as_posix() for p in list(root.glob("WiFi/Entity_*.tgz"))[:1]]),
             ("networking", ["logs/Networking/ifconfig.txt", "logs/Networking/netstat.txt"]),
-            ("airpods", [str(p.relative_to(root)) for p in list(root.glob("logs/AirPodPowerMetrics/*"))[:1]]),
+            ("airpods", [p.relative_to(root).as_posix() for p in list(root.glob("logs/AirPodPowerMetrics/*"))[:1]]),
             ("mac_power", ["pmset_everything.txt", "pmset.txt", "powermetrics.txt", "system_profiler"]),
         ]
         for cap, paths in checks:

@@ -403,7 +403,21 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _ensure_utf8_stdio() -> None:
+    """Prevent UnicodeEncodeError on Windows terminals / CI runners using legacy codepages (e.g. cp1252/cp936)."""
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                enc = (getattr(stream, "encoding", None) or "").lower().replace("_", "-")
+                if enc != "utf-8":
+                    reconf(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _ensure_utf8_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
     paths = ProjectPaths(args.root)

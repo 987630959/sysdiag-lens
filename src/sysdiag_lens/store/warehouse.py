@@ -1,11 +1,12 @@
 """SQLite historical warehouse storing devices, snapshots, components, accessories, battery history, and findings."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import json
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from sysdiag_lens.models import AnalysisResult
 
@@ -146,10 +147,15 @@ class AnalyticsWarehouse:
         with self._connect() as con:
             con.executescript(SCHEMA_SQL)
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextlib.contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         con = sqlite3.connect(self.db_path)
         con.row_factory = sqlite3.Row
-        return con
+        try:
+            with con:
+                yield con
+        finally:
+            con.close()
 
     def resolve_serial(self, serial_or_alias: str) -> str:
         """Resolve a serial or user-defined remark alias to the canonical device serial in warehouse."""

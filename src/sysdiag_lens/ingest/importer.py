@@ -19,7 +19,7 @@ def compute_sha256(path: Path) -> str:
     if path.is_dir():
         for p in sorted(path.rglob("*")):
             if p.is_file():
-                h.update(str(p.relative_to(path)).encode())
+                h.update(p.relative_to(path).as_posix().encode())
                 h.update(str(p.stat().st_size).encode())
         return h.hexdigest()
     with path.open("rb") as f:
@@ -151,7 +151,7 @@ def ingest_path(
         captured_at=captured_at,
         os_version=device.os_version,
         build_version=device.build_version,
-        raw_path=str(dest_dir.relative_to(paths.root)),
+        raw_path=dest_dir.relative_to(paths.root).as_posix(),
         archive_filename=source_path.name,
         file_size_bytes=size_bytes,
         sha256=sha256,

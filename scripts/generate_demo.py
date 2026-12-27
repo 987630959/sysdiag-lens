@@ -382,10 +382,10 @@ def _verify_js_syntax(html_text: str, label: str) -> None:
         return
     scripts = re.findall(r"<script>([\s\S]*?)</script>", html_text)
     assert scripts, f"No <script> block found in {label}"
-    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=True) as tmp:
-        tmp.write(scripts[0])
-        tmp.flush()
-        proc = subprocess.run([node_bin, "--check", tmp.name], capture_output=True, text=True)
+    with tempfile.TemporaryDirectory() as tmpd:
+        js_path = Path(tmpd) / "dashboard_check.js"
+        js_path.write_text(scripts[0], encoding="utf-8", newline="\n")
+        proc = subprocess.run([node_bin, "--check", str(js_path)], capture_output=True, text=True)
         if proc.returncode != 0:
             raise AssertionError(f"JavaScript syntax error in {label}:\n{proc.stderr}")
 
@@ -394,6 +394,14 @@ def main() -> int:
     import re
     import shutil
     from sysdiag_lens.reporting.html_dashboard import render_fleet_html
+
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
 
     parser = argparse.ArgumentParser(description="Generate privacy-safe demo HTML dashboard in docs/index.html")
     parser.add_argument("--check", action="store_true", help="Verify generation, sync, and JS syntax without writing")
@@ -460,7 +468,7 @@ def main() -> int:
         return 0
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(html_text, encoding="utf-8")
+    out_path.write_text(html_text, encoding="utf-8", newline="\n")
     print(f"✓ Synced builtin_config/*.json and generated privacy-safe demo dashboard: {out_path} ({len(html_text)} bytes)")
     return 0
 

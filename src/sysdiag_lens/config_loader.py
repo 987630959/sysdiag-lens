@@ -5,6 +5,7 @@ import importlib.resources
 import json
 import os
 import re
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -353,15 +354,67 @@ class LocalDeviceRegistry:
     def _esc_md_cell(val: str) -> str:
         return val.replace("|", "\\|").replace("\n", " ").strip()
 
+    @staticmethod
+    def _is_link_or_junction(path: Path) -> bool:
+        if path.is_symlink():
+            return True
+        is_junc = getattr(path, "is_junction", None)
+        if callable(is_junc) and is_junc():
+            return True
+        if os.name == "nt":
+            try:
+                st = os.lstat(path)
+                return bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+            except OSError:
+                return False
+        return False
+
+    @classmethod
+    def _remove_by_name_entry(cls, existing: Path) -> None:
+        if cls._is_link_or_junction(existing):
+            if os.name == "nt" and not existing.is_symlink():
+                os.rmdir(existing)
+            else:
+                try:
+                    existing.unlink()
+                except OSError:
+                    os.rmdir(existing)
+        elif existing.is_file() and existing.name.endswith(".link.json"):
+            existing.unlink()
+
+    @staticmethod
+    def _create_by_name_link(link_path: Path, dev_dir: Path, rel_dir: str, serial: str) -> None:
+        rel_target = os.path.relpath(dev_dir, link_path.parent)
+        try:
+            link_path.symlink_to(rel_target, target_is_directory=True)
+            return
+        except OSError:
+            pass
+        if os.name == "nt":
+            try:
+                import _winapi  # type: ignore[import-not-found]
+
+                _winapi.CreateJunction(str(dev_dir.resolve()), str(link_path))
+                return
+            except Exception:
+                pass
+        pointer_path = link_path.parent / f"{link_path.name}.link.json"
+        pointer_path.write_text(
+            json.dumps({"serial": serial, "target": rel_dir}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
     def sync_by_name_links_and_index(self) -> None:
         """Keep data/by-name/ symlinks and data/raw/INDEX.md synchronized for easy browsing."""
         self.paths.ensure_dirs()
         devices = self.load()
 
-        # Refresh data/by-name symlinks
+        # Refresh data/by-name symlinks / Windows junctions / fallback pointers
         for existing in self.paths.by_name_dir.iterdir():
-            if existing.is_symlink():
-                existing.unlink()
+            try:
+                self._remove_by_name_entry(existing)
+            except OSError:
+                pass
 
         rows: list[str] = [
             "# SysDiagLens 设备归档索引 (自动生成)",
@@ -391,23 +444,19 @@ class LocalDeviceRegistry:
             rel_dir = "-"
             if dev_dir and dev_dir.exists():
                 snap_count = sum(1 for p in dev_dir.iterdir() if p.is_dir())
-                rel_dir = str(dev_dir.relative_to(self.paths.root))
+                rel_dir = dev_dir.relative_to(self.paths.root).as_posix()
                 # Write device_info.json inside the serial folder for Finder readability
                 info_path = dev_dir / "device_info.json"
                 info_path.write_text(
                     json.dumps({"serial": serial, **meta}, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8",
                 )
-                # Create friendly symlink in data/by-name/
+                # Create friendly directory link in data/by-name/
                 alias = meta.get("alias", "").strip()
                 link_label = alias or meta.get("model_name") or meta.get("model_id") or serial
                 link_name = self._safe_link_name(f"{link_label}__{serial}")
                 link_path = self.paths.by_name_dir / link_name
-                rel_target = os.path.relpath(dev_dir, self.paths.by_name_dir)
-                try:
-                    link_path.symlink_to(rel_target)
-                except OSError:
-                    pass
+                self._create_by_name_link(link_path, dev_dir, rel_dir, serial)
 
             alias_disp = self._esc_md_cell(meta.get("alias") or "") or "_(未设置)_"
             model_disp = self._esc_md_cell(meta.get("model_name") or meta.get("model_id") or "-")

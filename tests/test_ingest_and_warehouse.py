@@ -46,10 +46,33 @@ class TestIngestAndWarehouse(unittest.TestCase):
         self.assertFalse(existed)
         self.assertEqual(dev.serial, "TESTSN1234")
         self.assertEqual(dev.platform, "iphone")
+        self.assertNotIn("\\", snap.raw_path)
         self.assertIn("data/raw/iphone/TESTSN1234/", snap.raw_path)
-        self.assertTrue((self.paths.raw_dir / "INDEX.md").exists())
+        index_md = (self.paths.raw_dir / "INDEX.md").read_text(encoding="utf-8")
+        self.assertIn("`data/raw/iphone/TESTSN1234`", index_md)
         links = list(self.paths.by_name_dir.iterdir())
         self.assertTrue(any("测试主力机" in l.name for l in links))
+
+    def test_by_name_fallback_when_symlink_unprivileged(self) -> None:
+        from unittest import mock
+
+        ips_file = self.paths.inbox_dir / "Analytics-2026-12-25-130500.ips.ca.synced"
+        ips_file.write_text(
+            json.dumps({"bug_type": "193", "os_version": "iPhone OS 27.3 (24C69)", "timestamp": "2026-12-25 13:05:00"})
+            + "\n"
+            + json.dumps({"message": {"SerialNumber": "TESTSN5678", "deviceModel": "iPhone18,1"}})
+            + "\n",
+            encoding="utf-8",
+        )
+        with mock.patch.object(Path, "symlink_to", side_effect=OSError(1314, "Privilege not held")):
+            ingest_path(ips_file, self.paths, self.kb, self.reg, alias="无特权测试机")
+            entries = list(self.paths.by_name_dir.iterdir())
+            self.assertTrue(any("无特权测试机__TESTSN5678" in e.name for e in entries))
+            # Renaming must clean up the previous fallback entry and replace it cleanly
+            self.reg.set_alias("TESTSN5678", alias="改名后测试机")
+            entries_after = [e.name for e in self.paths.by_name_dir.iterdir()]
+            self.assertFalse(any("无特权测试机" in name for name in entries_after))
+            self.assertTrue(any("改名后测试机__TESTSN5678" in name for name in entries_after))
 
     def test_component_replacement_detection_and_accessory_update(self) -> None:
         dev = DeviceIdentity(serial="SN_REPLACE_1", platform="iphone", model_id="iPhone18,1", model_name="iPhone 17 Pro", os_version="27.3", build_version="24C69")

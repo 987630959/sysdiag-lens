@@ -276,6 +276,8 @@ console.log(JSON.stringify(out));
                         self.assertEqual(payload["percTest"], "info")
 
     def test_zero_cycle_battery_and_special_sqlite_uri(self) -> None:
+        import contextlib
+        import os
         import sqlite3
         import tempfile
         from sysdiag_lens.ingest.archive_reader import SnapshotReader
@@ -283,7 +285,9 @@ console.log(JSON.stringify(out));
         from sysdiag_lens.parsers.battery import parse_battery
 
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "dir with spaces & #hash?query"
+            # '?' is forbidden in Windows filenames (WinError 123); still test spaces, '&', '#', '%' on Windows
+            dir_name = "dir with spaces & #hash %25" if os.name == "nt" else "dir with spaces & #hash?query"
+            root = Path(tmp) / dir_name
             (root / "ioreg").mkdir(parents=True)
             (root / "ioreg/IOService.txt").write_text(
                 '+-o AppleSmartBattery  <class AppleSmartBattery, id 0x1>\n'
@@ -297,11 +301,10 @@ console.log(JSON.stringify(out));
             self.assertEqual(batt["current"]["nominal_capacity_mah"], 4010)
 
             db_p = root / "test.PLSQL"
-            with sqlite3.connect(db_p) as con:
+            with contextlib.closing(sqlite3.connect(db_p)) as con, con:
                 con.execute("CREATE TABLE sample_tbl (id INTEGER)")
-            ro_con = open_sqlite_ro(db_p)
-            self.assertIn("sample_tbl", list_tables(ro_con))
-            ro_con.close()
+            with contextlib.closing(open_sqlite_ro(db_p)) as ro_con:
+                self.assertIn("sample_tbl", list_tables(ro_con))
 
 
 if __name__ == "__main__":
