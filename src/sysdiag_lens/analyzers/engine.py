@@ -48,7 +48,7 @@ def analyze_snapshot(
 
     # Execute all parsers
     components, hw_summary = parse_hardware(reader, device, kb)
-    battery_data = parse_battery(reader)
+    battery_data = parse_battery(reader, platform=device.platform)
     power_data = parse_power_apps(reader)
     thermal_data = parse_thermal(reader)
     storage_data = parse_storage(reader)

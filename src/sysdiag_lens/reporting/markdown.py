@@ -307,11 +307,19 @@ def render_snapshot_markdown(result: AnalysisResult) -> str:
                 f"已用 **{_fmt(ssum.get('container_used_gb'), ' GB')}**（**{_fmt(ssum.get('container_used_pct'), '%')}**），"
                 f"剩余 **{_fmt(ssum.get('container_avail_gb'), ' GB')}**"
             )
-            lines.append(
-                f"- **主要卷占用**：用户数据 (`/private/var/mobile`) {_fmt(ssum.get('mobile_user_data_gb'), ' GB')}，"
-                f"系统/应用数据 (`/private/var`) {_fmt(ssum.get('var_system_data_gb'), ' GB')}，"
-                f"系统镜像 (`/`) {_fmt(ssum.get('root_os_gb'), ' GB')}，Preboot {_fmt(ssum.get('preboot_gb'), ' GB')}"
-            )
+            if ssum.get("mac_data_gb") is not None and ssum.get("mobile_user_data_gb") is None:
+                lines.append(
+                    f"- **主要卷占用**：数据卷 (`/System/Volumes/Data`) {_fmt(ssum.get('mac_data_gb'), ' GB')}，"
+                    f"系统镜像 (`/`) {_fmt(ssum.get('root_os_gb'), ' GB')}，"
+                    f"虚拟内存 (`/System/Volumes/VM`) {_fmt(ssum.get('mac_vm_gb'), ' GB')}，"
+                    f"Preboot {_fmt(ssum.get('preboot_gb'), ' GB')}"
+                )
+            else:
+                lines.append(
+                    f"- **主要卷占用**：用户数据 (`/private/var/mobile`) {_fmt(ssum.get('mobile_user_data_gb'), ' GB')}，"
+                    f"系统/应用数据 (`/private/var`) {_fmt(ssum.get('var_system_data_gb'), ' GB')}，"
+                    f"系统镜像 (`/`) {_fmt(ssum.get('root_os_gb'), ' GB')}，Preboot {_fmt(ssum.get('preboot_gb'), ' GB')}"
+                )
         if nh:
             lines.append(
                 f"- **NAND 闪存健康 (ASPSnapshots)**：新增坏块 **{nh.get('grown_bad_blocks', '-')}** 个，"

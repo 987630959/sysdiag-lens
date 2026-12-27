@@ -9,7 +9,7 @@ from collections import Counter
 from typing import Any
 
 from sysdiag_lens.ingest.archive_reader import SnapshotReader
-from sysdiag_lens.parsers import list_tables, open_sqlite_ro, table_columns
+from sysdiag_lens.parsers import connect_sqlite_ro, list_tables, pick_primary_sqlite, table_columns
 
 EXIT_REASON_NAMESPACES = {
     0: "Normal / Unspecified",
@@ -206,65 +206,64 @@ def _parse_crashes(reader: SnapshotReader) -> dict[str, Any]:
 
 
 def _parse_plsql_process_exits(reader: SnapshotReader) -> dict[str, Any]:
-    plsql_files = reader.glob("logs/powerlogs/*.PLSQL")
-    if not plsql_files:
+    plsql_db = pick_primary_sqlite(reader.glob("logs/powerlogs/*.PLSQL"))
+    if plsql_db is None:
         return {}
     out: dict[str, Any] = {}
     try:
-        con = open_sqlite_ro(plsql_files[0])
-        tables = list_tables(con)
-        if "PLProcessMonitorAgent_EventPoint_ProcessExit" in tables:
-            cols = table_columns(con, "PLProcessMonitorAgent_EventPoint_ProcessExit")
-            if {"ProcessName", "ReasonNamespace"}.issubset(cols):
-                ns_rows = con.execute(
-                    'SELECT ReasonNamespace, COUNT(*) FROM "PLProcessMonitorAgent_EventPoint_ProcessExit" GROUP BY ReasonNamespace ORDER BY COUNT(*) DESC'
-                ).fetchall()
-                by_ns = []
-                jetsam_total = 0
-                signal_total = 0
-                rb_total = 0
-                for ns, cnt in ns_rows:
-                    ns_int = int(ns) if ns is not None else -1
-                    if ns_int == 1:
-                        jetsam_total = cnt
-                    elif ns_int == 2:
-                        signal_total = cnt
-                    elif ns_int == 15:
-                        rb_total = cnt
-                    by_ns.append(
-                        {
-                            "namespace_id": ns_int,
-                            "namespace_name": EXIT_REASON_NAMESPACES.get(ns_int, f"Namespace {ns_int}"),
-                            "count": cnt,
-                        }
-                    )
-                out["exit_by_namespace"] = by_ns
-                out["jetsam_kills"] = jetsam_total
-                out["signal_crashes"] = signal_total
-                out["runningboard_kills"] = rb_total
+        with connect_sqlite_ro(plsql_db) as con:
+            tables = list_tables(con)
+            if "PLProcessMonitorAgent_EventPoint_ProcessExit" in tables:
+                cols = table_columns(con, "PLProcessMonitorAgent_EventPoint_ProcessExit")
+                if {"ProcessName", "ReasonNamespace"}.issubset(cols):
+                    ns_rows = con.execute(
+                        'SELECT ReasonNamespace, COUNT(*) FROM "PLProcessMonitorAgent_EventPoint_ProcessExit" GROUP BY ReasonNamespace ORDER BY COUNT(*) DESC'
+                    ).fetchall()
+                    by_ns = []
+                    jetsam_total = 0
+                    signal_total = 0
+                    rb_total = 0
+                    for ns, cnt in ns_rows:
+                        ns_int = int(ns) if ns is not None else -1
+                        if ns_int == 1:
+                            jetsam_total = cnt
+                        elif ns_int == 2:
+                            signal_total = cnt
+                        elif ns_int == 15:
+                            rb_total = cnt
+                        by_ns.append(
+                            {
+                                "namespace_id": ns_int,
+                                "namespace_name": EXIT_REASON_NAMESPACES.get(ns_int, f"Namespace {ns_int}"),
+                                "count": cnt,
+                            }
+                        )
+                    out["exit_by_namespace"] = by_ns
+                    out["jetsam_kills"] = jetsam_total
+                    out["signal_crashes"] = signal_total
+                    out["runningboard_kills"] = rb_total
 
-                # Top Jetsam killed processes
-                top_jetsam = con.execute(
-                    """
-                    SELECT ProcessName, COUNT(*) as c
-                    FROM PLProcessMonitorAgent_EventPoint_ProcessExit
-                    WHERE ReasonNamespace = 1 AND ProcessName IS NOT NULL
-                    GROUP BY ProcessName ORDER BY c DESC LIMIT 15
-                    """
-                ).fetchall()
-                out["top_jetsam_killed"] = [{"process": r[0], "count": r[1]} for r in top_jetsam]
+                    # Top Jetsam killed processes
+                    top_jetsam = con.execute(
+                        """
+                        SELECT ProcessName, COUNT(*) as c
+                        FROM PLProcessMonitorAgent_EventPoint_ProcessExit
+                        WHERE ReasonNamespace = 1 AND ProcessName IS NOT NULL
+                        GROUP BY ProcessName ORDER BY c DESC LIMIT 15
+                        """
+                    ).fetchall()
+                    out["top_jetsam_killed"] = [{"process": r[0], "count": r[1]} for r in top_jetsam]
 
-                # Top Signal crashed processes
-                top_sig = con.execute(
-                    """
-                    SELECT ProcessName, ReasonCode, COUNT(*) as c
-                    FROM PLProcessMonitorAgent_EventPoint_ProcessExit
-                    WHERE ReasonNamespace = 2 AND ProcessName IS NOT NULL
-                    GROUP BY ProcessName, ReasonCode ORDER BY c DESC LIMIT 15
-                    """
-                ).fetchall()
-                out["top_signal_exits"] = [{"process": r[0], "signal_code": r[1], "count": r[2]} for r in top_sig]
-        con.close()
+                    # Top Signal crashed processes
+                    top_sig = con.execute(
+                        """
+                        SELECT ProcessName, ReasonCode, COUNT(*) as c
+                        FROM PLProcessMonitorAgent_EventPoint_ProcessExit
+                        WHERE ReasonNamespace = 2 AND ProcessName IS NOT NULL
+                        GROUP BY ProcessName, ReasonCode ORDER BY c DESC LIMIT 15
+                        """
+                    ).fetchall()
+                    out["top_signal_exits"] = [{"process": r[0], "signal_code": r[1], "count": r[2]} for r in top_sig]
     except Exception:
         pass
     return out

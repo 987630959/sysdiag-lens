@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from sysdiag_lens.config_loader import KnowledgeBase, LocalDeviceRegistry, ProjectPaths
+from sysdiag_lens.ingest.archive_reader import is_macos_metadata_artifact
 from sysdiag_lens.ingest.detector import detect_source
 from sysdiag_lens.models import DeviceIdentity, SnapshotMeta
 
@@ -19,7 +20,10 @@ def compute_sha256(path: Path) -> str:
     if path.is_dir():
         for p in sorted(path.rglob("*")):
             if p.is_file():
-                h.update(p.relative_to(path).as_posix().encode())
+                rel_posix = p.relative_to(path).as_posix()
+                if is_macos_metadata_artifact(rel_posix):
+                    continue
+                h.update(rel_posix.encode())
                 h.update(str(p.stat().st_size).encode())
         return h.hexdigest()
     with path.open("rb") as f:
@@ -128,19 +132,32 @@ def ingest_path(
         dest_dir = paths.raw_dir / device.platform / device.serial / snap_id
 
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest_item = dest_dir / source_path.name
+    dest_item = (dest_dir / source_path.name).resolve()
+    same_path = source_path == dest_item
+
+    if not same_path and (dest_item.exists() or dest_item.is_symlink()):
+        if dest_item.is_dir() and not dest_item.is_symlink():
+            shutil.rmtree(dest_item)
+        else:
+            dest_item.unlink()
 
     if source_path.is_dir():
-        if move:
-            shutil.move(str(source_path), str(dest_item))
-        else:
-            shutil.copytree(source_path, dest_item, dirs_exist_ok=True)
-        size_bytes = sum(p.stat().st_size for p in dest_item.rglob("*") if p.is_file())
+        if not same_path:
+            if move:
+                shutil.move(str(source_path), str(dest_item))
+            else:
+                shutil.copytree(source_path, dest_item, dirs_exist_ok=True)
+        size_bytes = sum(
+            p.stat().st_size
+            for p in dest_item.rglob("*")
+            if p.is_file() and not is_macos_metadata_artifact(p.relative_to(dest_item).as_posix())
+        )
     else:
-        if move:
-            shutil.move(str(source_path), str(dest_item))
-        else:
-            shutil.copy2(source_path, dest_item)
+        if not same_path:
+            if move:
+                shutil.move(str(source_path), str(dest_item))
+            else:
+                shutil.copy2(source_path, dest_item)
         size_bytes = dest_item.stat().st_size
 
     snapshot = SnapshotMeta(

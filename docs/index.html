@@ -470,7 +470,7 @@ function renderLineChart(containerId, seriesList, opts = {}) {
       grid += `<text x="${W-pad.r+8}" y="${yy+4}" text-anchor="start" font-size="11" fill="${secondary.color}">${val2}</text>`;
     }
   }
-  const xTicks = [0, Math.floor(n/3), Math.floor(2*n/3), n-1];
+  const xTicks = [...new Set([0, Math.floor(n/3), Math.floor(2*n/3), n-1])];
   xTicks.forEach(idx => {
     const lbl = primary.points[idx]?.x || '';
     grid += `<text x="${xOf(idx)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(lbl)}</text>`;
@@ -1061,7 +1061,13 @@ function renderLineChart(containerId, seriesList, opts = {}) {
   const ssum = stor.summary || {};
   const nh = stor.nand_health || {};
   const tot = Math.max(0.001, safeNum(ssum.container_total_gb, 1));
-  const segs = [
+  const hasMacData = (ssum.mac_data_gb !== undefined && ssum.mac_data_gb !== null) && (ssum.mobile_user_data_gb === undefined || ssum.mobile_user_data_gb === null);
+  const segs = hasMacData ? [
+    { label: '数据卷 (/System/Volumes/Data)', gb: Math.max(0, safeNum(ssum.mac_data_gb, 0)), color: '#0071e3' },
+    { label: '虚拟内存 (/System/Volumes/VM)', gb: Math.max(0, safeNum(ssum.mac_vm_gb, 0)), color: '#8b5cf6' },
+    { label: '系统镜像 & Preboot', gb: Math.max(0, safeNum(ssum.root_os_gb, 0) + safeNum(ssum.preboot_gb, 0)), color: '#f59e0b' },
+    { label: '可用空间', gb: Math.max(0, safeNum(ssum.container_avail_gb, 0)), color: '#16a34a' },
+  ] : [
     { label: '用户数据 (/private/var/mobile)', gb: Math.max(0, safeNum(ssum.mobile_user_data_gb, 0)), color: '#0071e3' },
     { label: '系统/App数据 (/private/var)', gb: Math.max(0, safeNum(ssum.var_system_data_gb, 0)), color: '#8b5cf6' },
     { label: '系统镜像 & Preboot', gb: Math.max(0, safeNum(ssum.root_os_gb, 0) + safeNum(ssum.preboot_gb, 0)), color: '#f59e0b' },
@@ -1072,10 +1078,10 @@ function renderLineChart(containerId, seriesList, opts = {}) {
     <div class="card">
       <h2>存储空间分布（总计 ${fmt(ssum.container_total_gb, ' GB')} · 已用 ${fmt(ssum.container_used_pct, '%')}）</h2>
       <div class="seg-bar">
-        ${segs.map(s => `<div style="width:${Math.min(100, s.gb/tot*100).toFixed(1)}%;background:${s.color}" title="${s.label}: ${s.gb.toFixed(1)} GB"></div>`).join('')}
+        ${segs.map(s => `<div style="width:${Math.min(100, s.gb/tot*100).toFixed(1)}%;background:${s.color}" title="${esc(s.label)}: ${s.gb.toFixed(1)} GB"></div>`).join('')}
       </div>
       <div class="seg-legend">
-        ${segs.map(s => `<span><span class="dot" style="background:${s.color}"></span>${s.label}: <strong>${s.gb.toFixed(1)} GB</strong></span>`).join('')}
+        ${segs.map(s => `<span><span class="dot" style="background:${s.color}"></span>${esc(s.label)}: <strong>${s.gb.toFixed(1)} GB</strong></span>`).join('')}
       </div>
       <div class="grid g-4 mt">
         <div class="acc-card"><div class="kpi-label">NAND 新增坏块</div><div class="kpi-val" style="font-size:22px">${fmt(nh.grown_bad_blocks)}</div><div class="kpi-sub">出厂坏块 ${fmt(nh.factory_bad_blocks)}</div></div>
@@ -1164,6 +1170,38 @@ function renderLineChart(containerId, seriesList, opts = {}) {
     </div>
   `;
 })();
+
+// ---------- Generic DOM-Only Table Column Sorting ----------
+if (typeof document.addEventListener === 'function') {
+  document.addEventListener('click', e => {
+    const th = e.target && typeof e.target.closest === 'function' ? e.target.closest('th') : null;
+    if (!th) return;
+    const table = th.closest('table');
+    const tbody = table ? table.querySelector('tbody') : null;
+    if (!tbody) return;
+    const headers = Array.from(th.parentElement.children);
+    const colIdx = headers.indexOf(th);
+    if (colIdx < 0) return;
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    if (rows.length <= 1 || (rows[0].children.length <= 1)) return;
+    const dir = th.dataset.sortDir === 'desc' ? 'asc' : 'desc';
+    headers.forEach(h => { delete h.dataset.sortDir; });
+    th.dataset.sortDir = dir;
+    const parseCell = tr => {
+      const txt = (tr.children[colIdx]?.textContent || '').trim();
+      const m = txt.match(/^-?\d+(?:\.\d+)?/);
+      return { txt, num: m ? Number(m[0]) : NaN };
+    };
+    rows.sort((a, b) => {
+      const ca = parseCell(a), cb = parseCell(b);
+      const cmp = (!Number.isNaN(ca.num) && !Number.isNaN(cb.num))
+        ? (ca.num - cb.num)
+        : ca.txt.localeCompare(cb.txt, 'zh-CN');
+      return dir === 'asc' ? cmp : -cmp;
+    });
+    rows.forEach(r => tbody.appendChild(r));
+  });
+}
 </script>
 </body>
 </html>

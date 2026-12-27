@@ -36,24 +36,35 @@ def parse_storage(reader: SnapshotReader) -> dict[str, Any]:
         "nand_health": {},
     }
 
-    # 1. disks.txt (df -h style output)
+    # 1. disks.txt (single df table on iOS, or multi-section diskutil + df output on macOS)
     disks_txt = reader.read_text("disks.txt")
     if disks_txt:
         volumes: list[dict[str, Any]] = []
-        for line in disks_txt.splitlines()[1:]:
+        seen_mounts: set[str] = set()
+        for line in disks_txt.splitlines():
             parts = line.split()
-            if len(parts) < 9:
+            if len(parts) < 6:
                 continue
             fs = parts[0]
-            if fs in ("devfs", "map") or fs.startswith("lifs://"):
+            if fs in ("Filesystem", "devfs", "map") or fs.startswith("lifs://"):
+                continue
+            if not re.match(r"^\d+%$", parts[4]):
                 continue
             size_gb = _parse_size_gb(parts[1])
             used_gb = _parse_size_gb(parts[2])
             avail_gb = _parse_size_gb(parts[3])
-            cap_pct = int(parts[4].rstrip("%")) if parts[4].rstrip("%").isdigit() else None
-            mount = " ".join(parts[8:])
             if size_gb is None:
                 continue
+            cap_pct = int(parts[4].rstrip("%"))
+            if len(parts) >= 9 and re.match(r"^\d+%$", parts[7]) and parts[8].startswith("/"):
+                mount = " ".join(parts[8:])
+            elif parts[5].startswith("/"):
+                mount = " ".join(parts[5:])
+            else:
+                continue
+            if mount in seen_mounts:
+                continue
+            seen_mounts.add(mount)
             volumes.append(
                 {
                     "filesystem": fs,
@@ -66,7 +77,7 @@ def parse_storage(reader: SnapshotReader) -> dict[str, Any]:
             )
         out["volumes"] = volumes
 
-        # Compute container-level summary (iOS APFS shares pool across /, /private/var, /private/var/mobile)
+        # Compute container-level summary (APFS shares pool across /, /private/var, /System/Volumes/Data, etc.)
         big_vols = [v for v in volumes if (v["size_gb"] or 0) >= 16.0]
         if big_vols:
             container_gb = max(v["size_gb"] for v in big_vols)
@@ -76,16 +87,22 @@ def parse_storage(reader: SnapshotReader) -> dict[str, Any]:
             used_pct = round(used_total_gb / container_gb * 100.0, 1) if (used_total_gb is not None and container_gb > 0) else None
 
             by_mount = {v["mount"]: v for v in big_vols}
+            preboot_used = (
+                by_mount.get("/private/preboot", {}).get("used_gb")
+                if "/private/preboot" in by_mount
+                else by_mount.get("/System/Volumes/Preboot", {}).get("used_gb")
+            )
             out["summary"] = {
                 "container_total_gb": container_gb,
                 "container_avail_gb": avail_gb,
                 "container_used_gb": used_total_gb,
                 "container_used_pct": used_pct,
                 "root_os_gb": by_mount.get("/", {}).get("used_gb"),
-                "preboot_gb": by_mount.get("/private/preboot", {}).get("used_gb"),
+                "preboot_gb": preboot_used,
                 "var_system_data_gb": by_mount.get("/private/var", {}).get("used_gb"),
                 "mobile_user_data_gb": by_mount.get("/private/var/mobile", {}).get("used_gb"),
                 "mac_data_gb": by_mount.get("/System/Volumes/Data", {}).get("used_gb"),
+                "mac_vm_gb": by_mount.get("/System/Volumes/VM", {}).get("used_gb"),
             }
 
     # 2. ASPSnapshots NAND health

@@ -1,10 +1,11 @@
 """Telemetry parsers for Apple sysdiagnose and .ips diagnostic files."""
 from __future__ import annotations
 
+import contextlib
 import datetime
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 def _quote_ident(name: str) -> str:
@@ -12,8 +13,42 @@ def _quote_ident(name: str) -> str:
 
 
 def open_sqlite_ro(db_path: Path) -> sqlite3.Connection:
-    uri = f"{db_path.resolve().as_uri()}?mode=ro"
-    return sqlite3.connect(uri, uri=True)
+    resolved = db_path.resolve().as_uri()
+    try:
+        return sqlite3.connect(f"{resolved}?mode=ro", uri=True)
+    except sqlite3.OperationalError:
+        return sqlite3.connect(f"{resolved}?immutable=1", uri=True)
+
+
+@contextlib.contextmanager
+def connect_sqlite_ro(db_path: Path) -> Iterator[sqlite3.Connection]:
+    """Open a read-only SQLite connection and deterministically close it on exit."""
+    con = open_sqlite_ro(db_path)
+    try:
+        yield con
+    finally:
+        con.close()
+
+
+def pick_primary_sqlite(candidates: list[Path]) -> Path | None:
+    """Select the primary Powerlog/EPSQL file (prefer CurrentPowerlog / largest non-empty DB)."""
+    valid = [p for p in candidates if p.is_file()]
+    if not valid:
+        return None
+    if len(valid) == 1:
+        return valid[0]
+
+    def _rank(p: Path) -> tuple[int, int, str]:
+        low = p.name.lower()
+        is_current = 1 if "current" in low else 0
+        not_archived = 0 if ("archive" in low or "quarantine" in low) else 1
+        try:
+            size = p.stat().st_size
+        except OSError:
+            size = 0
+        return (is_current + not_archived, size, p.name)
+
+    return max(valid, key=_rank)
 
 
 def list_tables(con: sqlite3.Connection) -> set[str]:

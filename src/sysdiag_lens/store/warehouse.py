@@ -235,10 +235,7 @@ class AnalyticsWarehouse:
         }
 
         with self._connect() as con:
-            # 1. Upsert device
-            existing_dev = con.execute("SELECT first_seen_at, last_seen_at FROM devices WHERE serial = ?", (dev.serial,)).fetchone()
-            first_seen = min(existing_dev["first_seen_at"], captured) if existing_dev else captured
-            last_seen = max(existing_dev["last_seen_at"], captured) if existing_dev else captured
+            # 1. Upsert device (pass raw `captured` so SQL compares chronological order accurately)
             con.execute(
                 """
                 INSERT INTO devices (
@@ -247,24 +244,24 @@ class AnalyticsWarehouse:
                     alias, note, first_seen_at, last_seen_at, latest_os_version, latest_build_version, latest_health_score
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(serial) DO UPDATE SET
-                    platform=excluded.platform,
-                    model_id=CASE WHEN excluded.model_id != '' THEN excluded.model_id ELSE devices.model_id END,
-                    model_name=CASE WHEN excluded.model_name != '' THEN excluded.model_name ELSE devices.model_name END,
-                    soc=CASE WHEN excluded.soc != '' THEN excluded.soc ELSE devices.soc END,
-                    soc_name=CASE WHEN excluded.soc_name != '' THEN excluded.soc_name ELSE devices.soc_name END,
-                    region_code=CASE WHEN excluded.region_code != '' THEN excluded.region_code ELSE devices.region_code END,
-                    region_name=CASE WHEN excluded.region_name != '' THEN excluded.region_name ELSE devices.region_name END,
-                    model_number=CASE WHEN excluded.model_number != '' THEN excluded.model_number ELSE devices.model_number END,
-                    regulatory_model=CASE WHEN excluded.regulatory_model != '' THEN excluded.regulatory_model ELSE devices.regulatory_model END,
-                    memory_gb=COALESCE(excluded.memory_gb, devices.memory_gb),
-                    disk_gb=COALESCE(excluded.disk_gb, devices.disk_gb),
+                    platform=CASE WHEN excluded.last_seen_at >= devices.last_seen_at OR devices.platform IN ('', 'unknown') THEN excluded.platform ELSE devices.platform END,
+                    model_id=CASE WHEN excluded.model_id != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.model_id = '') THEN excluded.model_id ELSE devices.model_id END,
+                    model_name=CASE WHEN excluded.model_name != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.model_name = '') THEN excluded.model_name ELSE devices.model_name END,
+                    soc=CASE WHEN excluded.soc != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.soc = '') THEN excluded.soc ELSE devices.soc END,
+                    soc_name=CASE WHEN excluded.soc_name != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.soc_name = '') THEN excluded.soc_name ELSE devices.soc_name END,
+                    region_code=CASE WHEN excluded.region_code != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.region_code = '') THEN excluded.region_code ELSE devices.region_code END,
+                    region_name=CASE WHEN excluded.region_name != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.region_name = '') THEN excluded.region_name ELSE devices.region_name END,
+                    model_number=CASE WHEN excluded.model_number != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.model_number = '') THEN excluded.model_number ELSE devices.model_number END,
+                    regulatory_model=CASE WHEN excluded.regulatory_model != '' AND (excluded.last_seen_at >= devices.last_seen_at OR devices.regulatory_model = '') THEN excluded.regulatory_model ELSE devices.regulatory_model END,
+                    memory_gb=CASE WHEN excluded.memory_gb IS NOT NULL AND (excluded.last_seen_at >= devices.last_seen_at OR devices.memory_gb IS NULL) THEN excluded.memory_gb ELSE devices.memory_gb END,
+                    disk_gb=CASE WHEN excluded.disk_gb IS NOT NULL AND (excluded.last_seen_at >= devices.last_seen_at OR devices.disk_gb IS NULL) THEN excluded.disk_gb ELSE devices.disk_gb END,
                     alias=CASE WHEN excluded.alias != '' THEN excluded.alias ELSE devices.alias END,
                     note=CASE WHEN excluded.note != '' THEN excluded.note ELSE devices.note END,
                     first_seen_at=MIN(devices.first_seen_at, excluded.first_seen_at),
                     last_seen_at=MAX(devices.last_seen_at, excluded.last_seen_at),
-                    latest_os_version=CASE WHEN excluded.last_seen_at >= devices.last_seen_at AND excluded.latest_os_version != '' THEN excluded.latest_os_version ELSE devices.latest_os_version END,
-                    latest_build_version=CASE WHEN excluded.last_seen_at >= devices.last_seen_at AND excluded.latest_build_version != '' THEN excluded.latest_build_version ELSE devices.latest_build_version END,
-                    latest_health_score=CASE WHEN excluded.last_seen_at >= devices.last_seen_at THEN excluded.latest_health_score ELSE devices.latest_health_score END
+                    latest_os_version=CASE WHEN (excluded.last_seen_at >= devices.last_seen_at OR devices.latest_os_version = '') AND excluded.latest_os_version != '' THEN excluded.latest_os_version ELSE devices.latest_os_version END,
+                    latest_build_version=CASE WHEN (excluded.last_seen_at >= devices.last_seen_at OR devices.latest_build_version = '') AND excluded.latest_build_version != '' THEN excluded.latest_build_version ELSE devices.latest_build_version END,
+                    latest_health_score=CASE WHEN excluded.last_seen_at >= devices.last_seen_at OR devices.latest_health_score IS NULL THEN excluded.latest_health_score ELSE devices.latest_health_score END
                 """,
                 (
                     dev.serial,
@@ -282,8 +279,8 @@ class AnalyticsWarehouse:
                     dev.disk_gb,
                     dev.alias,
                     dev.note,
-                    first_seen,
-                    last_seen,
+                    captured,
+                    captured,
                     dev.os_version,
                     dev.build_version,
                     result.health_score,
@@ -316,13 +313,21 @@ class AnalyticsWarehouse:
                 ),
             )
 
-            # 3. Upsert device_components + detect hardware serial changes
+            # 3. Upsert device_components + detect chronological hardware serial changes
             for comp in result.components:
                 prev = con.execute(
-                    "SELECT raw_serial, supplier, first_seen_at, last_snapshot_id FROM device_components WHERE device_serial=? AND slot=?",
+                    "SELECT raw_serial, supplier, first_seen_at, last_seen_at, last_snapshot_id FROM device_components WHERE device_serial=? AND slot=?",
                     (dev.serial, comp.slot),
                 ).fetchone()
-                if prev and prev["raw_serial"] and comp.raw_serial and prev["raw_serial"] != comp.raw_serial and prev["last_snapshot_id"] != snap.snapshot_id:
+                is_newer = (not prev) or (captured >= (prev["last_seen_at"] or ""))
+                if (
+                    prev
+                    and is_newer
+                    and prev["raw_serial"]
+                    and comp.raw_serial
+                    and prev["raw_serial"] != comp.raw_serial
+                    and prev["last_snapshot_id"] != snap.snapshot_id
+                ):
                     change = {
                         "device_serial": dev.serial,
                         "slot": comp.slot,
@@ -354,7 +359,6 @@ class AnalyticsWarehouse:
                             snap.snapshot_id,
                         ),
                     )
-                c_first = min(prev["first_seen_at"], captured) if prev else captured
                 fdr_v = None if comp.fdr_verified is None else (1 if comp.fdr_verified else 0)
                 con.execute(
                     """
@@ -365,23 +369,23 @@ class AnalyticsWarehouse:
                         first_seen_at, last_seen_at, last_snapshot_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(device_serial, slot) DO UPDATE SET
-                        category=excluded.category,
-                        display_label=excluded.display_label,
-                        raw_serial=CASE WHEN excluded.raw_serial != '' THEN excluded.raw_serial ELSE device_components.raw_serial END,
-                        prefix=CASE WHEN excluded.prefix != '' THEN excluded.prefix ELSE device_components.prefix END,
-                        model=CASE WHEN excluded.model != '' THEN excluded.model ELSE device_components.model END,
-                        supplier=excluded.supplier,
-                        tier=excluded.tier,
-                        tier_label=excluded.tier_label,
-                        tier_score=excluded.tier_score,
-                        confidence=excluded.confidence,
-                        fdr_verified=COALESCE(excluded.fdr_verified, device_components.fdr_verified),
-                        notes=excluded.notes,
-                        source_file=excluded.source_file,
-                        extra_json=excluded.extra_json,
+                        category=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.category ELSE device_components.category END,
+                        display_label=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.display_label ELSE device_components.display_label END,
+                        raw_serial=CASE WHEN excluded.raw_serial != '' AND (excluded.last_seen_at >= device_components.last_seen_at OR device_components.raw_serial = '') THEN excluded.raw_serial ELSE device_components.raw_serial END,
+                        prefix=CASE WHEN excluded.prefix != '' AND (excluded.last_seen_at >= device_components.last_seen_at OR device_components.prefix = '') THEN excluded.prefix ELSE device_components.prefix END,
+                        model=CASE WHEN excluded.model != '' AND (excluded.last_seen_at >= device_components.last_seen_at OR device_components.model = '') THEN excluded.model ELSE device_components.model END,
+                        supplier=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.supplier ELSE device_components.supplier END,
+                        tier=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.tier ELSE device_components.tier END,
+                        tier_label=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.tier_label ELSE device_components.tier_label END,
+                        tier_score=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.tier_score ELSE device_components.tier_score END,
+                        confidence=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.confidence ELSE device_components.confidence END,
+                        fdr_verified=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN COALESCE(excluded.fdr_verified, device_components.fdr_verified) ELSE COALESCE(device_components.fdr_verified, excluded.fdr_verified) END,
+                        notes=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.notes ELSE device_components.notes END,
+                        source_file=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.source_file ELSE device_components.source_file END,
+                        extra_json=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.extra_json ELSE device_components.extra_json END,
                         first_seen_at=MIN(device_components.first_seen_at, excluded.first_seen_at),
                         last_seen_at=MAX(device_components.last_seen_at, excluded.last_seen_at),
-                        last_snapshot_id=excluded.last_snapshot_id
+                        last_snapshot_id=CASE WHEN excluded.last_seen_at >= device_components.last_seen_at THEN excluded.last_snapshot_id ELSE device_components.last_snapshot_id END
                     """,
                     (
                         dev.serial,
@@ -400,7 +404,7 @@ class AnalyticsWarehouse:
                         comp.notes,
                         comp.source_file,
                         json.dumps(comp.extra, ensure_ascii=False),
-                        c_first,
+                        captured,
                         captured,
                         snap.snapshot_id,
                     ),
@@ -416,15 +420,15 @@ class AnalyticsWarehouse:
                         firmware, manufacturer, metrics_json, first_seen_at, last_seen_at, last_snapshot_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(host_serial, accessory_key) DO UPDATE SET
-                        name=excluded.name,
-                        model=CASE WHEN excluded.model != '' THEN excluded.model ELSE accessories.model END,
-                        serial=CASE WHEN excluded.serial != '' THEN excluded.serial ELSE accessories.serial END,
-                        firmware=CASE WHEN excluded.firmware != '' THEN excluded.firmware ELSE accessories.firmware END,
-                        manufacturer=CASE WHEN excluded.manufacturer != '' THEN excluded.manufacturer ELSE accessories.manufacturer END,
-                        metrics_json=excluded.metrics_json,
+                        name=CASE WHEN excluded.last_seen_at >= accessories.last_seen_at THEN excluded.name ELSE accessories.name END,
+                        model=CASE WHEN excluded.model != '' AND (excluded.last_seen_at >= accessories.last_seen_at OR accessories.model = '') THEN excluded.model ELSE accessories.model END,
+                        serial=CASE WHEN excluded.serial != '' AND (excluded.last_seen_at >= accessories.last_seen_at OR accessories.serial = '') THEN excluded.serial ELSE accessories.serial END,
+                        firmware=CASE WHEN excluded.firmware != '' AND (excluded.last_seen_at >= accessories.last_seen_at OR accessories.firmware = '') THEN excluded.firmware ELSE accessories.firmware END,
+                        manufacturer=CASE WHEN excluded.manufacturer != '' AND (excluded.last_seen_at >= accessories.last_seen_at OR accessories.manufacturer = '') THEN excluded.manufacturer ELSE accessories.manufacturer END,
+                        metrics_json=CASE WHEN excluded.last_seen_at >= accessories.last_seen_at THEN excluded.metrics_json ELSE accessories.metrics_json END,
                         first_seen_at=MIN(accessories.first_seen_at, excluded.first_seen_at),
                         last_seen_at=MAX(accessories.last_seen_at, excluded.last_seen_at),
-                        last_snapshot_id=excluded.last_snapshot_id
+                        last_snapshot_id=CASE WHEN excluded.last_seen_at >= accessories.last_seen_at THEN excluded.last_snapshot_id ELSE accessories.last_snapshot_id END
                     """,
                     (
                         dev.serial,

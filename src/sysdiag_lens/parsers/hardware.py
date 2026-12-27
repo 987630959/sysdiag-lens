@@ -8,7 +8,7 @@ from sysdiag_lens.config_loader import KnowledgeBase
 from sysdiag_lens.ingest.archive_reader import SnapshotReader
 from sysdiag_lens.ingest.detector import decode_ioreg_hex_str
 from sysdiag_lens.models import ComponentInfo, DeviceIdentity
-from sysdiag_lens.parsers import list_tables, open_sqlite_ro, table_columns
+from sysdiag_lens.parsers import connect_sqlite_ro, list_tables, pick_primary_sqlite, table_columns
 
 
 def _make_component(
@@ -418,55 +418,54 @@ def parse_hardware(
     baseband_fw = ""
     baseband_key = ""
 
-    plsql_files = reader.glob("logs/powerlogs/*.PLSQL")
-    if plsql_files:
+    plsql_db = pick_primary_sqlite(reader.glob("logs/powerlogs/*.PLSQL"))
+    if plsql_db is not None:
         try:
-            con = open_sqlite_ro(plsql_files[0])
-            tables = list_tables(con)
-            if "PLWifiAgent_EventForward_ModuleInfo" in tables:
-                cols = table_columns(con, "PLWifiAgent_EventForward_ModuleInfo")
-                row = con.execute("SELECT * FROM PLWifiAgent_EventForward_ModuleInfo ORDER BY ROWID DESC LIMIT 1").fetchone()
-                if row:
-                    rdict = dict(zip(cols, row))
-                    chip_info = str(rdict.get("ChipInfo") or "").strip()
-                    mod_info = str(rdict.get("ModuleInfo") or "").strip()
-                    if chip_info:
-                        wireless_model = f"{wireless_model} / {chip_info}" if wireless_model else chip_info
-                        if not wireless_key:
-                            wireless_key = chip_info.lower()
-                    if mod_info:
-                        wireless_model = f"{wireless_model} ({mod_info})".strip()
+            with connect_sqlite_ro(plsql_db) as con:
+                tables = list_tables(con)
+                if "PLWifiAgent_EventForward_ModuleInfo" in tables:
+                    cols = table_columns(con, "PLWifiAgent_EventForward_ModuleInfo")
+                    row = con.execute("SELECT * FROM PLWifiAgent_EventForward_ModuleInfo ORDER BY ROWID DESC LIMIT 1").fetchone()
+                    if row:
+                        rdict = dict(zip(cols, row))
+                        chip_info = str(rdict.get("ChipInfo") or "").strip()
+                        mod_info = str(rdict.get("ModuleInfo") or "").strip()
+                        if chip_info:
+                            wireless_model = f"{wireless_model} / {chip_info}" if wireless_model else chip_info
+                            if not wireless_key:
+                                wireless_key = chip_info.lower()
+                        if mod_info:
+                            wireless_model = f"{wireless_model} ({mod_info})".strip()
 
-            if "PLConfigAgent_EventNone_Config" in tables:
-                cols = table_columns(con, "PLConfigAgent_EventNone_Config")
-                row = con.execute("SELECT * FROM PLConfigAgent_EventNone_Config ORDER BY ROWID DESC LIMIT 1").fetchone()
-                if row:
-                    rdict = dict(zip(cols, row))
-                    if rdict.get("Baseband"):
-                        baseband_id = str(rdict["Baseband"])
-                    if rdict.get("BasebandFirmware"):
-                        baseband_fw = str(rdict["BasebandFirmware"])
-                    if rdict.get("MemorySize") and device.memory_gb is None:
-                        try:
-                            # iOS reports usable GiB (e.g. 11 -> 12GB nominal, 7 -> 8GB)
-                            raw_mem = float(rdict["MemorySize"])
-                            device.memory_gb = 12.0 if 10.5 <= raw_mem <= 12.0 else (8.0 if 7.0 <= raw_mem <= 8.0 else raw_mem)
-                        except Exception:
-                            pass
-                    if rdict.get("DeviceDiskSize") and device.disk_gb is None:
-                        try:
-                            device.disk_gb = float(rdict["DeviceDiskSize"])
-                        except Exception:
-                            pass
-                    if rdict.get("Device_SoC") and not device.soc:
-                        device.soc = str(rdict["Device_SoC"])
-                        device.soc_name = kb.lookup_soc(device.soc)
+                if "PLConfigAgent_EventNone_Config" in tables:
+                    cols = table_columns(con, "PLConfigAgent_EventNone_Config")
+                    row = con.execute("SELECT * FROM PLConfigAgent_EventNone_Config ORDER BY ROWID DESC LIMIT 1").fetchone()
+                    if row:
+                        rdict = dict(zip(cols, row))
+                        if rdict.get("Baseband"):
+                            baseband_id = str(rdict["Baseband"])
+                        if rdict.get("BasebandFirmware"):
+                            baseband_fw = str(rdict["BasebandFirmware"])
+                        if rdict.get("MemorySize") and device.memory_gb is None:
+                            try:
+                                # iOS reports usable GiB (e.g. 11 -> 12GB nominal, 7 -> 8GB)
+                                raw_mem = float(rdict["MemorySize"])
+                                device.memory_gb = 12.0 if 10.5 <= raw_mem <= 12.0 else (8.0 if 7.0 <= raw_mem <= 8.0 else raw_mem)
+                            except Exception:
+                                pass
+                        if rdict.get("DeviceDiskSize") and device.disk_gb is None:
+                            try:
+                                device.disk_gb = float(rdict["DeviceDiskSize"])
+                            except Exception:
+                                pass
+                        if rdict.get("Device_SoC") and not device.soc:
+                            device.soc = str(rdict["Device_SoC"])
+                            device.soc_name = kb.lookup_soc(device.soc)
 
-            if any("BBMav" in t for t in tables):
-                baseband_key = "qualcomm"
-            elif any("BBAgent" in t for t in tables) and not baseband_key:
-                baseband_key = "apple" if "ice" not in iosvc.lower() else "intel"
-            con.close()
+                if any("BBMav" in t for t in tables):
+                    baseband_key = "qualcomm"
+                elif any("BBAgent" in t for t in tables) and not baseband_key:
+                    baseband_key = "apple" if "ice" not in iosvc.lower() else "intel"
         except Exception:
             pass
 
@@ -541,7 +540,13 @@ def parse_hardware(
         )
 
     # 9. macOS system_profiler support (when analyzing Mac sysdiagnose)
-    sp_hw = reader.read_text("system_profiler/SPHardwareDataType.txt") or ""
+    sp_hw = (
+        reader.read_text("system_profiler/SPHardwareDataType.txt")
+        or reader.read_text("SPHardwareDataType.txt")
+        or reader.read_text("spx.txt", max_bytes=400_000)
+        or reader.read_text("system-profiler.txt", max_bytes=400_000)
+        or ""
+    )
     if sp_hw:
         m_chip = re.search(r"Chip:\s*(.+)", sp_hw)
         if m_chip and not device.soc_name:

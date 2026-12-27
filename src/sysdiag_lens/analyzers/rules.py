@@ -134,6 +134,15 @@ def evaluate_snapshot(
         avail_gb = ssum.get("container_avail_gb")
         used_pct = ssum.get("container_used_pct")
         if avail_gb is not None:
+            if ssum.get("mac_data_gb") is not None:
+                vol_detail = f"数据卷 (/System/Volumes/Data) {ssum['mac_data_gb']} GB"
+                if ssum.get("root_os_gb") is not None:
+                    vol_detail += f"，系统卷 (/) {ssum['root_os_gb']} GB"
+            elif ssum.get("mobile_user_data_gb") is not None or ssum.get("var_system_data_gb") is not None:
+                vol_detail = f"用户数据 {ssum.get('mobile_user_data_gb', '-')} GB，系统/var {ssum.get('var_system_data_gb', '-')} GB"
+            else:
+                vol_detail = f"总计已用 {ssum.get('container_used_gb', '-')} GB"
+
             if avail_gb < 10.0 or (used_pct is not None and used_pct >= 95.0):
                 score -= 35
                 findings.append(
@@ -141,8 +150,8 @@ def evaluate_snapshot(
                         category="storage",
                         severity="critical",
                         title=f"可用存储空间严重不足（仅剩 {avail_gb} GB）",
-                        detail=f"容器总容量 {ssum.get('container_total_gb')} GB，已用 {used_pct}%（用户数据 {ssum.get('mobile_user_data_gb')} GB，系统/var {ssum.get('var_system_data_gb')} GB）。",
-                        recommendation="请尽快释放至少 25–30 GB 空间；空间极低会导致 SSD 写入放大加剧、系统卡顿、升级失败甚至白苹果风险。",
+                        detail=f"容器总容量 {ssum.get('container_total_gb')} GB，已用 {used_pct}%（{vol_detail}）。",
+                        recommendation="请尽快释放至少 25–30 GB 空间；空间极低会导致 SSD 写入放大加剧、系统卡顿、虚拟内存交换受阻及系统更新失败风险。",
                         metric_value=f"剩 {avail_gb} GB ({used_pct}%)",
                     )
                 )
@@ -153,8 +162,8 @@ def evaluate_snapshot(
                         category="storage",
                         severity="warning",
                         title=f"可用存储空间偏紧（仅剩 {avail_gb} GB / 已用 {used_pct}%）",
-                        detail=f"APFS 容器 {ssum.get('container_total_gb')} GB，/private/var 占 {ssum.get('var_system_data_gb')} GB，/private/var/mobile 占 {ssum.get('mobile_user_data_gb')} GB。",
-                        recommendation="建议保持至少 10%–15%（约 25–35 GB）空闲空间，清理微信/视频 App 缓存或大体积离线文件，降低闪存磨损并减少系统频繁 CacheDelete。",
+                        detail=f"APFS 容器 {ssum.get('container_total_gb')} GB，已用 {used_pct}%（{vol_detail}）。",
+                        recommendation="建议保持至少 10%–15%（约 25–35 GB）空闲空间，清理大型应用缓存或离线文件，降低闪存磨损并减少频繁 CacheDelete。",
                         metric_value=f"剩 {avail_gb} GB ({used_pct}%)",
                     )
                 )

@@ -306,6 +306,100 @@ console.log(JSON.stringify(out));
             with contextlib.closing(open_sqlite_ro(db_p)) as ro_con:
                 self.assertIn("sample_tbl", list_tables(ro_con))
 
+    def test_ips_battery_schema_normalization_and_timestamp(self) -> None:
+        import json
+        import tempfile
+        from sysdiag_lens.config_loader import KnowledgeBase, ProjectPaths
+        from sysdiag_lens.ingest.archive_reader import SnapshotReader
+        from sysdiag_lens.ingest.detector import detect_source
+        from sysdiag_lens.parsers.battery import parse_battery
+
+        paths = ProjectPaths(Path(__file__).resolve().parents[1])
+        kb = KnowledgeBase(paths)
+        with tempfile.TemporaryDirectory() as tmp:
+            ips_p = Path(tmp) / "Analytics-journal.ips.ca.synced"
+            ips_p.write_text(
+                json.dumps(
+                    {
+                        "bug_type": "193",
+                        "os_version": "iPhone OS 27.3 (24C69)",
+                        "timestamp": "2026-12-25 16:00:00.00 +0800",
+                    }
+                )
+                + "\n"
+                + json.dumps(
+                    {
+                        "message": {
+                            "SerialNumber": "TESTIPS0001",
+                            "deviceModel": "iPhone18,1",
+                            "last_value_CycleCount": 620,
+                            "last_value_DesignCapacity": 3945,
+                            "last_value_NominalChargeCapacity": 3050,
+                            "last_value_AppleRawMaxCapacity": 3090,
+                            "last_value_MaximumCapacityPercent": 78,
+                            "last_value_WeightedRa": 168,
+                            "last_value_MaximumTemperature": 512,
+                        }
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            ident, src_type, captured_at = detect_source(ips_p, kb)
+            self.assertEqual(src_type, "ips_file")
+            self.assertEqual(ident.serial, "TESTIPS0001")
+            self.assertEqual(captured_at, "2026-12-25T16:00:00+08:00")
+
+            batt = parse_battery(SnapshotReader(ips_p))
+            cur = batt["current"]
+            self.assertEqual(cur["cycle_count"], 620)
+            self.assertEqual(cur["ios_reported_health_pct"], 78)
+            self.assertEqual(cur["nominal_capacity_mah"], 3050)
+            self.assertEqual(cur["design_capacity_mah"], 3945)
+            self.assertEqual(cur["real_nominal_health_pct"], 77.31)
+            self.assertEqual(cur["weighted_ra_mohm"], 168)
+            self.assertEqual(cur["lifetime_max_temp_c"], 51.2)
+
+            score, sub_scores, findings = evaluate_snapshot({"battery": batt}, [], [])
+            self.assertLess(score, 70)
+            self.assertLess(sub_scores["battery"], 70)
+            self.assertTrue(any(f.category == "battery" and f.severity == "critical" for f in findings))
+            self.assertTrue(any(f.category == "thermal" and f.severity == "warning" for f in findings))
+
+    def test_unified_log_timeout_and_nonzero_exit_handling(self) -> None:
+        import subprocess
+        import tempfile
+        from unittest import mock
+        from sysdiag_lens.ingest.archive_reader import SnapshotReader
+        from sysdiag_lens.parsers.unified_log import query_unified_logs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_log_bin = root / "fake_log"
+            fake_log_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            (root / "system_logs.logarchive").mkdir()
+            reader = SnapshotReader(root)
+
+            with mock.patch("shutil.which", return_value=str(fake_log_bin)):
+                with mock.patch(
+                    "subprocess.run",
+                    side_effect=subprocess.TimeoutExpired(cmd=["log", "show"], timeout=90),
+                ):
+                    res_timeout = query_unified_logs(reader, preset="thermal")
+                    self.assertIn("超时", res_timeout.get("error", ""))
+
+                with mock.patch(
+                    "subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        args=["log", "show"],
+                        returncode=64,
+                        stdout="",
+                        stderr="log: invalid predicate syntax",
+                    ),
+                ):
+                    res_err = query_unified_logs(reader, predicate="BAD PREDICATE")
+                    self.assertIn("invalid predicate syntax", res_err.get("error", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

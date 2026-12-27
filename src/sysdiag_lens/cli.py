@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import lzma
 import shutil
 import sys
 import tarfile
@@ -10,7 +11,7 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-ARCHIVE_CORRUPT_ERRORS = (tarfile.TarError, EOFError, zlib.error)
+ARCHIVE_CORRUPT_ERRORS = (tarfile.TarError, EOFError, zlib.error, lzma.LZMAError)
 
 from sysdiag_lens.analyzers.engine import analyze_snapshot
 from sysdiag_lens.config_loader import KnowledgeBase, LocalDeviceRegistry, ProjectPaths

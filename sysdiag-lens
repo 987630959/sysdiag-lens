@@ -11,6 +11,14 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+if sys.version_info < (3, 11):
+    sys.stderr.write(
+        f"错误：SysDiagLens 需要 Python 3.11 或更高版本，当前检测到 Python {sys.version.split()[0]}。\n"
+        "在 macOS 上若使用了旧版 Command Line Tools 自带的 Python，可通过 Homebrew (`brew install python`) "
+        "或访问 https://www.python.org/ 安装 Python 3.11+ 后重试。\n"
+    )
+    raise SystemExit(1)
+
 from sysdiag_lens.cli import main  # noqa: E402
 
 if __name__ == "__main__":

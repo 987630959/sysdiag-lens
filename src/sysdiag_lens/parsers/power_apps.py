@@ -5,7 +5,7 @@ import datetime
 from typing import Any
 
 from sysdiag_lens.ingest.archive_reader import SnapshotReader
-from sysdiag_lens.parsers import get_time_offset, list_tables, open_sqlite_ro, table_columns, ts_to_iso
+from sysdiag_lens.parsers import connect_sqlite_ro, list_tables, pick_primary_sqlite, table_columns
 
 SUBSYSTEM_KEYS = (
     "CPU",
@@ -114,71 +114,69 @@ def _parse_battery_ui_plist(reader: SnapshotReader) -> dict[str, Any]:
 
 def _parse_plsql_power_extras(reader: SnapshotReader) -> dict[str, Any]:
     """Supplement with PLSQL AppRunTime, PowerAssertions, Sleep/Wake, and Network usage per process."""
-    plsql_files = reader.glob("logs/powerlogs/*.PLSQL")
-    if not plsql_files:
+    plsql_db = pick_primary_sqlite(reader.glob("logs/powerlogs/*.PLSQL"))
+    if plsql_db is None:
         return {}
 
     out: dict[str, Any] = {}
     try:
-        con = open_sqlite_ro(plsql_files[0])
-        tables = list_tables(con)
+        with connect_sqlite_ro(plsql_db) as con:
+            tables = list_tables(con)
 
-        # Top background runtime apps over PLSQL retention window (daily buckets)
-        if "PLAppTimeService_Aggregate_AppRunTime" in tables:
-            cols = table_columns(con, "PLAppTimeService_Aggregate_AppRunTime")
-            if {"BundleID", "ScreenOnTime", "BackgroundTime", "timeInterval"}.issubset(cols):
-                rows = con.execute(
-                    """
-                    SELECT BundleID,
-                           ROUND(SUM(ScreenOnTime)/60.0, 1) AS fg_min,
-                           ROUND(SUM(BackgroundTime)/60.0, 1) AS bg_min,
-                           ROUND(SUM(COALESCE(BackgroundAudioPlayingTime,0) + COALESCE(BackgroundAudioNowPlayingTime,0))/60.0, 1) AS audio_min,
-                           ROUND(SUM(COALESCE(BackgroundLocationTime,0))/60.0, 1) AS loc_min
-                    FROM PLAppTimeService_Aggregate_AppRunTime
-                    WHERE timeInterval = 86400.0 AND BundleID IS NOT NULL
-                    GROUP BY BundleID
-                    ORDER BY bg_min DESC
-                    LIMIT 25
-                    """
-                ).fetchall()
-                out["top_background_apps"] = [
-                    {"bundle_id": r[0], "fg_min": r[1], "bg_min": r[2], "audio_min": r[3], "loc_min": r[4]}
-                    for r in rows
-                    if (r[2] or 0) > 0
-                ]
+            # Top background runtime apps over PLSQL retention window (daily buckets)
+            if "PLAppTimeService_Aggregate_AppRunTime" in tables:
+                cols = table_columns(con, "PLAppTimeService_Aggregate_AppRunTime")
+                if {"BundleID", "ScreenOnTime", "BackgroundTime", "timeInterval"}.issubset(cols):
+                    rows = con.execute(
+                        """
+                        SELECT BundleID,
+                               ROUND(SUM(ScreenOnTime)/60.0, 1) AS fg_min,
+                               ROUND(SUM(BackgroundTime)/60.0, 1) AS bg_min,
+                               ROUND(SUM(COALESCE(BackgroundAudioPlayingTime,0) + COALESCE(BackgroundAudioNowPlayingTime,0))/60.0, 1) AS audio_min,
+                               ROUND(SUM(COALESCE(BackgroundLocationTime,0))/60.0, 1) AS loc_min
+                        FROM PLAppTimeService_Aggregate_AppRunTime
+                        WHERE timeInterval = 86400.0 AND BundleID IS NOT NULL
+                        GROUP BY BundleID
+                        ORDER BY bg_min DESC
+                        LIMIT 25
+                        """
+                    ).fetchall()
+                    out["top_background_apps"] = [
+                        {"bundle_id": r[0], "fg_min": r[1], "bg_min": r[2], "audio_min": r[3], "loc_min": r[4]}
+                        for r in rows
+                        if (r[2] or 0) > 0
+                    ]
 
-        # Top network traffic consumers from PLProcessNetworkAgent_EventInterval_UsageDiff
-        if "PLProcessNetworkAgent_EventInterval_UsageDiff" in tables:
-            cols = table_columns(con, "PLProcessNetworkAgent_EventInterval_UsageDiff")
-            if {"ProcessName", "WifiIn", "WifiOut", "CellIn", "CellOut"}.issubset(cols):
-                rows = con.execute(
-                    """
-                    SELECT ProcessName,
-                           ROUND((SUM(COALESCE(WifiIn,0)) + SUM(COALESCE(WifiOut,0))) / 1048576.0, 2) AS wifi_mb,
-                           ROUND((SUM(COALESCE(CellIn,0)) + SUM(COALESCE(CellOut,0))) / 1048576.0, 2) AS cell_mb
-                    FROM PLProcessNetworkAgent_EventInterval_UsageDiff
-                    WHERE ProcessName IS NOT NULL
-                    GROUP BY ProcessName
-                    ORDER BY (wifi_mb + cell_mb) DESC
-                    LIMIT 20
-                    """
-                ).fetchall()
-                out["top_network_processes"] = [
-                    {"process": r[0], "wifi_mb": r[1], "cell_mb": r[2], "total_mb": round((r[1] or 0) + (r[2] or 0), 2)}
-                    for r in rows
-                    if ((r[1] or 0) + (r[2] or 0)) > 0
-                ]
+            # Top network traffic consumers from PLProcessNetworkAgent_EventInterval_UsageDiff
+            if "PLProcessNetworkAgent_EventInterval_UsageDiff" in tables:
+                cols = table_columns(con, "PLProcessNetworkAgent_EventInterval_UsageDiff")
+                if {"ProcessName", "WifiIn", "WifiOut", "CellIn", "CellOut"}.issubset(cols):
+                    rows = con.execute(
+                        """
+                        SELECT ProcessName,
+                               ROUND((SUM(COALESCE(WifiIn,0)) + SUM(COALESCE(WifiOut,0))) / 1048576.0, 2) AS wifi_mb,
+                               ROUND((SUM(COALESCE(CellIn,0)) + SUM(COALESCE(CellOut,0))) / 1048576.0, 2) AS cell_mb
+                        FROM PLProcessNetworkAgent_EventInterval_UsageDiff
+                        WHERE ProcessName IS NOT NULL
+                        GROUP BY ProcessName
+                        ORDER BY (wifi_mb + cell_mb) DESC
+                        LIMIT 20
+                        """
+                    ).fetchall()
+                    out["top_network_processes"] = [
+                        {"process": r[0], "wifi_mb": r[1], "cell_mb": r[2], "total_mb": round((r[1] or 0) + (r[2] or 0), 2)}
+                        for r in rows
+                        if ((r[1] or 0) + (r[2] or 0)) > 0
+                    ]
 
-        # Sleep / Wake transitions count
-        if "PLSleepWakeAgent_EventForward_PowerState" in tables:
-            cols = table_columns(con, "PLSleepWakeAgent_EventForward_PowerState")
-            if "State" in cols:
-                states = con.execute(
-                    'SELECT State, COUNT(*) FROM "PLSleepWakeAgent_EventForward_PowerState" GROUP BY State'
-                ).fetchall()
-                out["power_state_transitions"] = {str(s): c for s, c in states}
-
-        con.close()
+            # Sleep / Wake transitions count
+            if "PLSleepWakeAgent_EventForward_PowerState" in tables:
+                cols = table_columns(con, "PLSleepWakeAgent_EventForward_PowerState")
+                if "State" in cols:
+                    states = con.execute(
+                        'SELECT State, COUNT(*) FROM "PLSleepWakeAgent_EventForward_PowerState" GROUP BY State'
+                    ).fetchall()
+                    out["power_state_transitions"] = {str(s): c for s, c in states}
     except Exception:
         pass
     return out
